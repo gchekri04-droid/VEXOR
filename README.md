@@ -28,10 +28,13 @@ Edit `config.json` in Notepad:
 - `assistant_name` — rename your assistant
 - `model` — a different Ollama model (download it first with `ollama pull <name>`)
 - `voice_rate` — speaking speed
+- `keep_alive` — how long the AI model stays loaded after your last question (default `30m`).
+  VEXOR loads the model as soon as it starts, so your first answer is fast. Use `-1` to keep it loaded until Ollama closes.
 
 ## Good to know
 - The AI brain (Ollama) runs on your own PC: free, private, works offline. Answers can be
   wrong sometimes, and it's slower on older PCs.
+- The status bar shows how long each answer took to start ("first words in …s").
 - Voice *listening* uses Google's free speech service, so it needs internet.
   Voice *speaking* works offline.
 

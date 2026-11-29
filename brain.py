@@ -3,19 +3,36 @@
 Ollama runs on your own PC, so there is no API key and no cost per message.
 """
 import json
+import time
 import urllib.error
 import urllib.request
 
 OLLAMA_URL = "http://localhost:11434"
 MAX_HISTORY = 20  # messages kept in memory so replies stay fast
+KEEP_ALIVE = "30m"  # how long Ollama keeps the model in memory after the last request
 
 
 class Brain:
-    def __init__(self, model, system_prompt, url=OLLAMA_URL):
+    def __init__(self, model, system_prompt, url=OLLAMA_URL, keep_alive=KEEP_ALIVE):
         self.model = model
         self.url = url.rstrip("/")
         self.system_prompt = system_prompt
+        self.keep_alive = keep_alive
         self.history = []
+        self.last_first_words = None  # seconds until the first words of the last answer
+
+    # ---------- speed ----------
+    def warm_up(self):
+        """Load the model into memory now, so the first real question doesn't wait for it.
+
+        Ollama loads a model when it gets a request with an empty prompt. Returns the seconds it took."""
+        start = time.monotonic()
+        body = json.dumps({"model": self.model, "prompt": "", "keep_alive": self.keep_alive}).encode()
+        req = urllib.request.Request(self.url + "/api/generate", data=body,
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=300) as r:
+            r.read()
+        return time.monotonic() - start
 
     # ---------- status ----------
     def installed_models(self):
@@ -47,7 +64,11 @@ class Brain:
         self.history = self.history[-MAX_HISTORY:]
         messages = [{"role": "system", "content": self.system_prompt}] + self.history
         reply = []
+        start = time.monotonic()
+        self.last_first_words = None
         for piece in self._stream(messages):
+            if not reply:
+                self.last_first_words = time.monotonic() - start
             reply.append(piece)
             yield piece
         self.history.append({"role": "assistant", "content": "".join(reply)})
@@ -59,7 +80,8 @@ class Brain:
         return "".join(self._stream(messages)).strip()
 
     def _stream(self, messages):
-        body = json.dumps({"model": self.model, "messages": messages, "stream": True}).encode()
+        body = json.dumps({"model": self.model, "messages": messages, "stream": True,
+                           "keep_alive": self.keep_alive}).encode()
         req = urllib.request.Request(self.url + "/api/chat", data=body,
                                      headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=300) as r:

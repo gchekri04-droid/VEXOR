@@ -3,5 +3,6 @@
   "your_name": "",
   "model": "llama3.2",
   "speak_replies": true,
-  "voice_rate": 185
+  "voice_rate": 185,
+  "keep_alive": "30m"
 }

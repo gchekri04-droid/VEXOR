@@ -26,6 +26,7 @@ DEFAULT_CONFIG = {
     "model": "llama3.2",
     "speak_replies": True,
     "voice_rate": 185,
+    "keep_alive": "30m",
 }
 
 # ---- colours (futuristic HUD theme, shared with hud.py) ----
@@ -64,7 +65,7 @@ class VexorApp:
         self.root = root
         self.cfg = load_config()
         self.name = self.cfg["assistant_name"]
-        self.brain = Brain(self.cfg["model"], system_prompt(self.cfg))
+        self.brain = Brain(self.cfg["model"], system_prompt(self.cfg), keep_alive=self.cfg["keep_alive"])
         self.voice = Voice(rate=self.cfg["voice_rate"])
         self.ui_q = queue.Queue()
         self.busy = False
@@ -215,6 +216,16 @@ class VexorApp:
             self._ui(self._set_status, ("● " if ok else "○ ") + msg, ACCENT if ok else ERR)
             if not ok:
                 self._ui(self._say, "My AI brain is offline, but commands still work. " + msg, "err", False)
+                return
+            # load the model now, in the background, so the first question is fast
+            self._ui(self._set_status, "Warming up my brain… (you can already type)", ACCENT)
+            try:
+                secs = self.brain.warm_up()
+                log.info("brain warmed up in %.1f s", secs)
+                self._ui(self._set_status, f"● Brain ready ({self.brain.model}) · warmed up in {secs:.1f}s", ACCENT)
+            except Exception:
+                log.exception("warm-up failed")
+                self._ui(self._set_status, "● " + msg, ACCENT)
         threading.Thread(target=work, daemon=True).start()
 
     def _submit(self, text=None):
@@ -239,7 +250,7 @@ class VexorApp:
 
     def _ask_brain(self, text):
         self.busy = True
-        self._set_status("Thinking… (the first answer can take a minute)", ACCENT)
+        self._set_status("Thinking…", ACCENT)
         self._write(f"{self.name}: ", "bot")
         self.dots.start()
         speak = self.speak_var.get()  # read Tk variables on the UI thread only
@@ -258,8 +269,11 @@ class VexorApp:
                 self._ui(self._write, "\n\n")
                 if speak:
                     self.voice.speak("".join(parts))
-                self._ui(self._set_status, f"● Brain online ({self.brain.model})", ACCENT)
-                log.info("answer complete (%d chars)", len("".join(parts)))
+                fw = self.brain.last_first_words
+                timing = f" · first words in {fw:.1f}s" if fw is not None else ""
+                self._ui(self._set_status, f"● Brain online ({self.brain.model}){timing}", ACCENT)
+                log.info("answer complete (%d chars), first words after %s s", len("".join(parts)),
+                         f"{fw:.1f}" if fw is not None else "?")
             except Exception as e:
                 log.exception("brain request failed")
                 self._ui(self.dots.stop)
