@@ -1,5 +1,7 @@
 # VEXOR — your personal desktop assistant
 
+[![tests](https://github.com/gchekri04-droid/VEXOR/actions/workflows/tests.yml/badge.svg)](https://github.com/gchekri04-droid/VEXOR/actions/workflows/tests.yml)
+
 VEXOR is a free assistant for Windows that
 chats, talks back, controls your PC, and helps you learn GitHub.
 
