@@ -101,6 +101,7 @@ HELP = """Things I can do instantly:
 • "remember that <note>"  •  "what do you remember"  •  "forget <number or words>"
 • "timer 10 minutes"  •  "remind me in 20 minutes to stretch" / "remind me at 3 pm to call back"
 • "reminders" (see them)  •  "cancel reminder 2"  •  "cancel all reminders"
+• "start with windows" (so reminders ring after a restart)  •  "don't start with windows"
 Anything else, just ask — my AI brain will answer."""
 
 

@@ -62,6 +62,11 @@ When one is due, VEXOR beeps, pops its window to the front and shows (and speaks
 VEXOR has to be open for it to ring. Reminders are saved in `reminders.json` on your PC, so they survive a restart;
 any that came due while VEXOR was closed are listed as missed when you open it again.
 
+**So reminders ring even when you're not using VEXOR:**
+- If you close VEXOR while reminders are waiting, it asks whether to keep running in the taskbar. Choose **Yes**.
+- Say `start with windows` and VEXOR opens quietly in the taskbar each time you sign in to Windows.
+  This only adds a small `VEXOR.vbs` file to your own Startup folder; say `don't start with windows` to remove it.
+
 ## Customise
 Edit `config.json` in Notepad:
 - `assistant_name` — rename your assistant

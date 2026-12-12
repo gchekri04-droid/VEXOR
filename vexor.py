@@ -2,72 +2,40 @@
 
 Run:  python vexor.py   (or double-click Start-VEXOR.bat)
 """
-import json
 import logging
 import os
 import queue
 import re
+import sys
 import threading
 import tkinter as tk
-from tkinter import filedialog, simpledialog
+from tkinter import simpledialog
 
+from app_docs import DocsMixin
+from app_git import GitMixin
+from app_reminders import RemindersMixin
+import autostart
 import commands
 import docs
 import hud
 import memory
 import reminders
 from brain import Brain
+from settings import HERE, load_config, save_config, system_prompt
 from voice import Voice
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 logging.basicConfig(filename=os.path.join(HERE, "vexor.log"), level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("vexor")
-CONFIG_PATH = os.path.join(HERE, "config.json")
-DEFAULT_CONFIG = {
-    "assistant_name": "VEXOR",
-    "your_name": "",
-    "model": "llama3.2",
-    "speak_replies": True,
-    "voice_rate": 185,
-    "keep_alive": "30m",
-    "docs_folder": os.path.join(os.path.expanduser("~"), "Documents", "VEXOR Docs"),
-}
 
 # ---- colours (futuristic HUD theme, shared with hud.py) ----
 BG, PANEL, ACCENT, TEXT, DIM, USER, ERR = hud.BG, hud.PANEL, hud.CYAN, hud.TEXT, hud.MUTED, hud.VIOLET, hud.ERR
 
 
-def load_config():
-    cfg = dict(DEFAULT_CONFIG)
-    try:
-        with open(CONFIG_PATH, encoding="utf-8") as f:
-            cfg.update(json.load(f))
-    except (OSError, ValueError):
-        pass
-    return cfg
-
-
-def save_config(cfg):
-    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
-        json.dump(cfg, f, indent=2)
-
-
-def system_prompt(cfg):
-    who = cfg["your_name"] or "the user"
-    return (
-        f"You are {cfg['assistant_name']}, a friendly, sharp personal AI assistant running on "
-        f"{who}'s Windows PC. Address them as {who}. Keep answers short and clear (2-5 sentences) "
-        "unless asked for detail, because replies may be read aloud. "
-        f"{who} is new to GitHub and coding: explain git and GitHub simply, step by step, "
-        "mentioning the matching GitHub Desktop button when relevant. "
-        "If you are not sure of something, say so honestly instead of guessing."
-    )
-
-
-class VexorApp:
-    def __init__(self, root):
+class VexorApp(DocsMixin, RemindersMixin, GitMixin):
+    def __init__(self, root, minimized=False):
         self.root = root
+        self.minimized_start = minimized  # started by Windows at sign-in: stay quiet in the taskbar
         self.cfg = load_config()
         self.name = self.cfg["assistant_name"]
         self.brain = Brain(self.cfg["model"], system_prompt(self.cfg), keep_alive=self.cfg["keep_alive"])
@@ -91,6 +59,9 @@ class VexorApp:
         self._build_ui()
         root.after(50, self._drain_ui_queue)
         root.after(1000, self._tick_reminders)
+        root.protocol("WM_DELETE_WINDOW", self._on_close)
+        if minimized:
+            root.iconify()
 
         if not self.cfg["your_name"]:
             root.after(300, self._ask_name)
@@ -208,7 +179,7 @@ class VexorApp:
     def _greet(self):
         who = self.cfg["your_name"]
         self._say(f"Hello{', ' + who if who else ''}. {self.name} online. "
-                  "Type or press Talk (Ctrl+Space). Say 'help' to see what I can do.")
+                  "Type or press Talk (Ctrl+Space). Say 'help' to see what I can do.", speak=not self.minimized_start)
 
     def _toggle_speak(self):
         self.cfg["speak_replies"] = self.speak_var.get()
@@ -259,6 +230,10 @@ class VexorApp:
         if "commit message" in text.lower():
             self._commit_message()
             return
+        reply = autostart.handle(text, HERE)
+        if reply is not None:
+            self._say(reply, speak=False)
+            return
         reply = self.reminders.handle(text)  # before memory, so "remind me…" isn't saved as a note
         if reply is not None:
             self._say(reply, speak=not reply.startswith(("Waiting:", "Which one?")))
@@ -289,131 +264,6 @@ class VexorApp:
             self._ask_docs(text)
             return
         self._ask_brain(text)
-
-    # ================= reminders & timers =================
-    def _tick_reminders(self):
-        try:
-            if not self.busy:  # never interrupt an answer that is still being written
-                for it in self.reminders.due():
-                    self._alert(reminders.Reminders.announce(it))
-        except Exception:
-            logging.exception("reminder tick failed")
-        self.root.after(1000, self._tick_reminders)
-
-    def _alert(self, text):
-        self._write(f"{self.name}: ", "bot")
-        self._write(text + "\n\n", "alarm")
-        self._beep()
-        try:  # bring the window to the front for a moment so the reminder is seen
-            self.root.deiconify()
-            self.root.lift()
-            self.root.attributes("-topmost", True)
-            self.root.after(1500, lambda: self.root.attributes("-topmost", False))
-        except tk.TclError:
-            pass
-        if self.speak_var.get():
-            self.voice.speak(text.replace("⏰", "").strip())
-
-    def _beep(self):
-        if commands.IS_WINDOWS:
-            try:
-                import winsound
-                winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
-                return
-            except (ImportError, RuntimeError):
-                pass
-        self.root.bell()
-
-    def _announce_missed(self):
-        missed = self.reminders.missed
-        self.reminders.missed = []
-        lines = [f"• {reminders.Reminders.announce(it).replace('⏰ ', '')} (was due "
-                 f"{it['due'].strftime('%a %d %b %I:%M %p').replace(' 0', ' ')})" for it in missed]
-        self._alert("⏰ While I was closed, these came due:\n" + "\n".join(lines))
-
-    # ================= ask my documents =================
-    def _open_docs_folder(self):
-        os.makedirs(self.cfg["docs_folder"], exist_ok=True)
-        commands._open_path(self.cfg["docs_folder"])
-        self._say("Opened your docs folder. Put PDFs, Word files or notes in it, then ask me about them.", speak=False)
-
-    def _toggle_docs(self):
-        self.docs_mode = not self.docs_mode
-        self.docs_btn.configure(text="📄  Ask my docs: " + ("ON" if self.docs_mode else "off"))
-        if self.docs_mode:
-            self.docs_btn.set_colors(hud.blend(hud.PANEL2, hud.GOLD, 0.35))
-            self._refresh_docs(announce=True)
-        else:
-            self.docs_btn.set_colors(hud.PANEL2, hud.blend(hud.PANEL2, hud.CYAN, 0.28))
-            self._say("Back to normal chat.", speak=False)
-
-    def _refresh_docs(self, announce=False, then=None):
-        """Index new or changed files in a worker thread, then optionally run `then`."""
-        self.busy = True
-        self._set_status("Reading your documents…", ACCENT, "think")
-
-        def work():
-            try:
-                n_files, n_chunks, _ = self.docs.refresh()
-                if announce:
-                    if n_files == 0:
-                        self._ui(self._say, "Your docs folder is empty. Click 'Docs folder', drop in PDFs, "
-                                            "Word files or notes, then ask me anything about them.", None, False)
-                    else:
-                        how = ("searching by meaning" if self.docs.mode == "meaning" else
-                               "searching by keywords (for smarter search run: ollama pull " + docs.EMBED_MODEL + ")")
-                        self._ui(self._say, f"I've read {n_files} file(s), {n_chunks} passages, {how}. "
-                                            "Ask me anything about them.", None, False)
-                for f, err in self.docs.problems:
-                    self._ui(self._write, f"Couldn't read {f}: {err}\n\n", "err")
-                self._ui(self._check_brain_quiet)
-            except Exception as e:
-                log.exception("docs refresh failed")
-                self._ui(self._say, f"I couldn't read your docs folder ({e}).", "err", False)
-            finally:
-                self.busy = False
-            if then:
-                self._ui(then)
-        threading.Thread(target=work, daemon=True).start()
-
-    def _ask_docs(self, question):
-        self._refresh_docs(then=lambda: self._answer_from_docs(question))
-
-    def _answer_from_docs(self, question):
-        hits = self.docs.search(question)
-        if not self.docs.chunks:
-            self._say("There's nothing in your docs folder yet. Click 'Docs folder' and add some files.", speak=False)
-            return
-        if not hits:
-            self._say("I couldn't find anything about that in your documents.")
-            return
-        self.busy = True
-        self._set_status("Reading the best passages…", ACCENT, "think")
-        self._write(f"{self.name}: ", "bot")
-        self.dots.start()
-        speak = self.speak_var.get()
-
-        def work():
-            parts = []
-            try:
-                for piece in self.brain.ask_stream(docs.build_prompt(question, hits)):
-                    if not parts:
-                        self._ui(self.dots.stop)
-                    parts.append(piece)
-                    self._ui(self._write, piece)
-                self._ui(self.dots.stop)
-                self._ui(self._write, "\n" + docs.sources_text(hits, "".join(parts)) + "\n\n", "dim")
-                if speak:
-                    self.voice.speak(re.sub(r"\[\d+\]", "", "".join(parts)))
-                self._ui(self._set_status, f"● Answered from {len(hits)} passage(s) in your documents", ACCENT)
-            except Exception as e:
-                log.exception("docs answer failed")
-                self._ui(self.dots.stop)
-                self._ui(self._write, f"I couldn't reach my AI brain ({e}). Is Ollama running?\n\n", "err")
-                self._ui(self._set_status, "○ Brain offline", ERR)
-            finally:
-                self.busy = False
-        threading.Thread(target=work, daemon=True).start()
 
     def _ask_brain(self, text):
         # give the brain the notes that matter for this question (kept on this PC only)
@@ -477,46 +327,10 @@ class VexorApp:
                 self._ui(self._say, err, "err", False)
         threading.Thread(target=work, daemon=True).start()
 
-    def _commit_message(self):
-        if self.busy:
-            return
-        start = os.path.join(os.path.expanduser("~"), "Documents", "GitHub")
-        repo = filedialog.askdirectory(title="Pick the repository folder",
-                                       initialdir=start if os.path.isdir(start) else None)
-        if not repo:
-            return
-        ok, diff = commands.repo_diff(repo)
-        if not ok:
-            self._say(diff, "err")
-            return
-        self.busy = True
-        self._set_status("Writing commit message…", ACCENT)
-
-        def work():
-            try:
-                msg = self.brain.ask_once(
-                    "Write a git commit message for these changes. Line 1: a summary under 60 "
-                    "characters in imperative mood (e.g. 'Add login page'). Then a blank line and "
-                    "up to 3 short bullet points. Output ONLY the message.\n\n" + diff)
-                self._ui(self._say, "Here's a commit message — paste it into GitHub Desktop's "
-                                    "Summary/Description boxes:", None, False)
-                self._ui(self._write, msg + "\n\n", "dim")
-                self._ui(self._copy, msg)
-                self._ui(self._set_status, "Commit message copied to clipboard ✓", ACCENT)
-            except Exception as e:
-                self._ui(self._say, f"I couldn't reach my AI brain ({e}). Is Ollama running?", "err", False)
-            finally:
-                self.busy = False
-        threading.Thread(target=work, daemon=True).start()
-
-    def _copy(self, text):
-        self.root.clipboard_clear()
-        self.root.clipboard_append(text)
-
 
 def main():
     root = tk.Tk()
-    VexorApp(root)
+    VexorApp(root, minimized="--minimized" in sys.argv[1:])
     root.mainloop()
 
 
