@@ -4,3 +4,4 @@ __pycache__/
 vexor.log
 docs_index.json
 memory.json
+reminders.json

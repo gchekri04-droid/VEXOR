@@ -15,6 +15,7 @@ import commands
 import docs
 import hud
 import memory
+import reminders
 from brain import Brain
 from voice import Voice
 
@@ -76,9 +77,10 @@ class VexorApp:
         self.docs = docs.DocLibrary(self.cfg["docs_folder"], os.path.join(HERE, "docs_index.json"))
         self.docs_mode = False
         self.memory = memory.Memory(os.path.join(HERE, "memory.json"))
+        self.reminders = reminders.Reminders(os.path.join(HERE, "reminders.json"))
 
         root.title(f"{self.name} — Personal Assistant")
-        root.geometry("940x680")
+        root.geometry("1020x680")
         root.minsize(560, 460)
         root.configure(bg=BG)
         hud.fade_in(root)
@@ -88,12 +90,15 @@ class VexorApp:
         self.f_serif = hud.pick_font(root, "Constantia", "Georgia", "DejaVu Serif")
         self._build_ui()
         root.after(50, self._drain_ui_queue)
+        root.after(1000, self._tick_reminders)
 
         if not self.cfg["your_name"]:
             root.after(300, self._ask_name)
         else:
             self._greet()
         self._check_brain()
+        if self.reminders.missed:
+            root.after(800, self._announce_missed)
 
     # ================= UI =================
     def _build_ui(self):
@@ -118,7 +123,8 @@ class VexorApp:
         bar.pack(fill="x", padx=18, pady=(10, 8))
         self.docs_btn = self._button(bar, "📄  Ask my docs: off", self._toggle_docs, small=True)
         self.docs_btn.pack(side="left", padx=(0, 6))
-        for label, cmd in (("Docs folder", self._open_docs_folder), ("Memory", lambda: self._submit("what do you remember")), ("Commit message", self._commit_message),
+        for label, cmd in (("Docs folder", self._open_docs_folder), ("Memory", lambda: self._submit("what do you remember")),
+                           ("Reminders", lambda: self._submit("reminders")), ("Commit message", self._commit_message),
                            ("Git help", lambda: self._submit("git help")),
                            ("Commands", lambda: self._submit("help")), ("New chat", self._new_chat),
                            ("Reconnect", self._check_brain)):
@@ -135,6 +141,7 @@ class VexorApp:
         self.chat.tag_configure("you", foreground=hud.GOLD, font=(self.f_body, 11, "bold"))
         self.chat.tag_configure("bot", foreground=ACCENT, font=(self.f_body, 11, "bold"))
         self.chat.tag_configure("err", foreground=ERR)
+        self.chat.tag_configure("alarm", foreground=hud.GOLD, font=(self.f_body, 12, "bold"))
         self.chat.tag_configure("dim", foreground=DIM, font=(self.f_mono, 10))
         self.dots = hud.Dots(self.chat)
 
@@ -252,6 +259,10 @@ class VexorApp:
         if "commit message" in text.lower():
             self._commit_message()
             return
+        reply = self.reminders.handle(text)  # before memory, so "remind me…" isn't saved as a note
+        if reply is not None:
+            self._say(reply, speak=not reply.startswith(("Waiting:", "Which one?")))
+            return
         reply = self.memory.handle(text)
         if reply is not None:
             self._say(reply, speak=not reply.startswith("Here's what I remember"))
@@ -278,6 +289,47 @@ class VexorApp:
             self._ask_docs(text)
             return
         self._ask_brain(text)
+
+    # ================= reminders & timers =================
+    def _tick_reminders(self):
+        try:
+            if not self.busy:  # never interrupt an answer that is still being written
+                for it in self.reminders.due():
+                    self._alert(reminders.Reminders.announce(it))
+        except Exception:
+            logging.exception("reminder tick failed")
+        self.root.after(1000, self._tick_reminders)
+
+    def _alert(self, text):
+        self._write(f"{self.name}: ", "bot")
+        self._write(text + "\n\n", "alarm")
+        self._beep()
+        try:  # bring the window to the front for a moment so the reminder is seen
+            self.root.deiconify()
+            self.root.lift()
+            self.root.attributes("-topmost", True)
+            self.root.after(1500, lambda: self.root.attributes("-topmost", False))
+        except tk.TclError:
+            pass
+        if self.speak_var.get():
+            self.voice.speak(text.replace("⏰", "").strip())
+
+    def _beep(self):
+        if commands.IS_WINDOWS:
+            try:
+                import winsound
+                winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+                return
+            except (ImportError, RuntimeError):
+                pass
+        self.root.bell()
+
+    def _announce_missed(self):
+        missed = self.reminders.missed
+        self.reminders.missed = []
+        lines = [f"• {reminders.Reminders.announce(it).replace('⏰ ', '')} (was due "
+                 f"{it['due'].strftime('%a %d %b %I:%M %p').replace(' 0', ' ')})" for it in missed]
+        self._alert("⏰ While I was closed, these came due:\n" + "\n".join(lines))
 
     # ================= ask my documents =================
     def _open_docs_folder(self):

@@ -50,6 +50,16 @@ Notes are saved only on your PC in `memory.json` (next to VEXOR, not uploaded to
 VEXOR refuses to store anything that looks like a password, PIN, token, card code or long number,
 so keep secrets out of it. When you chat, only the notes related to your question are given to the model.
 
+## Reminders and timers
+- `timer 10 minutes` or `timer 25 min pomodoro` (a label is optional).
+- `remind me in 20 minutes to stretch`, `remind me at 3:30 pm to call back`, `remind me tomorrow at 9 to check backups`.
+  "At 5" means the next 5 o'clock, so in the afternoon it's 5 pm today. Up to 30 days ahead.
+- `reminders` (or the **Reminders** button) lists what's waiting; `cancel reminder 2`; `cancel all reminders`.
+
+When one is due, VEXOR beeps, pops its window to the front and shows (and speaks, if Speak replies is on) the reminder.
+VEXOR has to be open for it to ring. Reminders are saved in `reminders.json` on your PC, so they survive a restart;
+any that came due while VEXOR was closed are listed as missed when you open it again.
+
 ## Customise
 Edit `config.json` in Notepad:
 - `assistant_name` — rename your assistant
