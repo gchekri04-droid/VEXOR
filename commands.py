@@ -98,6 +98,7 @@ HELP = """Things I can do instantly:
 • "lock my pc"  •  "clear" (new conversation)
 • "ask my docs" (answer from your own files, with sources)  •  "docs: <question>" for one question
 • "docs folder" (where to put your files)  •  "update docs" (re-read them)
+• "remember that <note>"  •  "what do you remember"  •  "forget <number or words>"
 Anything else, just ask — my AI brain will answer."""
 
 

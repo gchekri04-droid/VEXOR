@@ -3,3 +3,4 @@ __pycache__/
 *.pyc
 vexor.log
 docs_index.json
+memory.json

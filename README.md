@@ -39,6 +39,17 @@ Without that model it falls back to keyword search. Your files never leave your 
 Answers can still be wrong, so check the cited page for anything important.
 Only add documents you're allowed to keep on this PC, and keep confidential work files out of it.
 
+## Memory
+VEXOR can remember facts you tell it and use them in later chats.
+- `remember that my favourite language is Python` saves a note.
+- `what do you remember` (or the **Memory** button) lists your notes with numbers.
+- `forget 3` removes note 3; `forget python` removes notes that match those words.
+- `forget everything` asks you to type `yes, forget everything` before it clears all notes.
+
+Notes are saved only on your PC in `memory.json` (next to VEXOR, not uploaded to GitHub).
+VEXOR refuses to store anything that looks like a password, PIN, token, card code or long number,
+so keep secrets out of it. When you chat, only the notes related to your question are given to the model.
+
 ## Customise
 Edit `config.json` in Notepad:
 - `assistant_name` — rename your assistant

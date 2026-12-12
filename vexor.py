@@ -14,6 +14,7 @@ from tkinter import filedialog, simpledialog
 import commands
 import docs
 import hud
+import memory
 from brain import Brain
 from voice import Voice
 
@@ -74,9 +75,10 @@ class VexorApp:
         self.busy = False
         self.docs = docs.DocLibrary(self.cfg["docs_folder"], os.path.join(HERE, "docs_index.json"))
         self.docs_mode = False
+        self.memory = memory.Memory(os.path.join(HERE, "memory.json"))
 
         root.title(f"{self.name} — Personal Assistant")
-        root.geometry("820x660")
+        root.geometry("940x680")
         root.minsize(560, 460)
         root.configure(bg=BG)
         hud.fade_in(root)
@@ -116,7 +118,7 @@ class VexorApp:
         bar.pack(fill="x", padx=18, pady=(10, 8))
         self.docs_btn = self._button(bar, "📄  Ask my docs: off", self._toggle_docs, small=True)
         self.docs_btn.pack(side="left", padx=(0, 6))
-        for label, cmd in (("Docs folder", self._open_docs_folder), ("Commit message", self._commit_message),
+        for label, cmd in (("Docs folder", self._open_docs_folder), ("Memory", lambda: self._submit("what do you remember")), ("Commit message", self._commit_message),
                            ("Git help", lambda: self._submit("git help")),
                            ("Commands", lambda: self._submit("help")), ("New chat", self._new_chat),
                            ("Reconnect", self._check_brain)):
@@ -250,6 +252,10 @@ class VexorApp:
         if "commit message" in text.lower():
             self._commit_message()
             return
+        reply = self.memory.handle(text)
+        if reply is not None:
+            self._say(reply, speak=not reply.startswith("Here's what I remember"))
+            return
         low = text.lower().strip(" .!?")
         if low in ("docs folder", "open docs folder", "open my docs", "documents folder"):
             self._open_docs_folder()
@@ -358,6 +364,8 @@ class VexorApp:
         threading.Thread(target=work, daemon=True).start()
 
     def _ask_brain(self, text):
+        # give the brain the notes that matter for this question (kept on this PC only)
+        self.brain.system_prompt = system_prompt(self.cfg) + self.memory.prompt_block(text)
         self.busy = True
         self._set_status("Thinking…", ACCENT)
         self._write(f"{self.name}: ", "bot")
