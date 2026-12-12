@@ -23,11 +23,28 @@ and open the best learning pages. In VEXOR, type **learn** to see the learning p
   and copies it — paste it into GitHub Desktop's Summary box.
 - Untick **Speak replies** to make it silent.
 
+## Ask my documents
+VEXOR can answer questions from your own files and show where each answer came from.
+1. Click **Docs folder** (it opens `Documents\VEXOR Docs`) and drop in PDFs, Word files (.docx) or notes (.txt, .md).
+2. Click **Ask my docs** so it turns **ON**, then ask anything, e.g. *"What torque does the capper manual give?"*
+3. VEXOR answers only from your files and lists the sources: *[1] capper-manual.pdf, page 2*.
+   If the answer isn't in your files, it says so instead of guessing.
+
+For a single question without switching modes, type `docs: your question`. Say `update docs` after changing files
+(VEXOR also checks for changes before every docs question, and only re-reads files that changed).
+
+How it works: VEXOR splits your files into short passages and uses a small local model
+(`nomic-embed-text`, installed by Setup) to find the passages closest in *meaning* to your question.
+Without that model it falls back to keyword search. Your files never leave your PC.
+Answers can still be wrong, so check the cited page for anything important.
+Only add documents you're allowed to keep on this PC, and keep confidential work files out of it.
+
 ## Customise
 Edit `config.json` in Notepad:
 - `assistant_name` — rename your assistant
 - `model` — a different Ollama model (download it first with `ollama pull <name>`)
 - `voice_rate` — speaking speed
+- `docs_folder` — the folder "Ask my docs" reads (default `Documents\VEXOR Docs`)
 - `keep_alive` — how long the AI model stays loaded after your last question (default `30m`).
   VEXOR loads the model as soon as it starts, so your first answer is fast. Use `-1` to keep it loaded until Ollama closes.
 

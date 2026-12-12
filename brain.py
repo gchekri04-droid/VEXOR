@@ -79,6 +79,17 @@ class Brain:
                     {"role": "user", "content": prompt}]
         return "".join(self._stream(messages)).strip()
 
+    def ask_stream(self, prompt):
+        """Stream a one-off answer that is not stored in the conversation history."""
+        messages = [{"role": "system", "content": self.system_prompt},
+                    {"role": "user", "content": prompt}]
+        start = time.monotonic()
+        self.last_first_words = None
+        for piece in self._stream(messages):
+            if self.last_first_words is None:
+                self.last_first_words = time.monotonic() - start
+            yield piece
+
     def _stream(self, messages):
         body = json.dumps({"model": self.model, "messages": messages, "stream": True,
                            "keep_alive": self.keep_alive}).encode()

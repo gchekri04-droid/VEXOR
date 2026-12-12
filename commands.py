@@ -96,6 +96,8 @@ HELP = """Things I can do instantly:
 • "git help"  •  "commit message" (writes one from your repo changes)
 • "learn" (best GitHub repos & learning path)
 • "lock my pc"  •  "clear" (new conversation)
+• "ask my docs" (answer from your own files, with sources)  •  "docs: <question>" for one question
+• "docs folder" (where to put your files)  •  "update docs" (re-read them)
 Anything else, just ask — my AI brain will answer."""
 
 
