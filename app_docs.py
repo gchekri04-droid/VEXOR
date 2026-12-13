@@ -3,16 +3,46 @@ import logging
 import os
 import re
 import threading
+import time
 
 import commands
 import docs
 import hud
+import selfsetup
 
 ACCENT, ERR = hud.CYAN, hud.ERR
 log = logging.getLogger("vexor")
 
 
 class DocsMixin:
+    def _self_setup(self):
+        """Install what "Ask my docs" needs, in the background, the first time VEXOR starts."""
+        def work():
+            try:
+                need = selfsetup.missing_packages()
+                if need:
+                    self._ui(self._write, "Setting up 'Ask my docs' (one time, about a minute)…\n\n", "dim")
+                    ok, out = selfsetup.pip_install(need)
+                    if ok:
+                        self._ui(self._write, "PDF reading is ready.\n\n", "dim")
+                    else:
+                        log.warning("pip install %s failed: %s", need, out)
+                        self._ui(self._write, "I couldn't install the PDF reader, so for now I can only read "
+                                              ".txt and .md files in your docs folder.\n\n", "err")
+                for _ in range(6):  # Ollama may still be starting: try for about a minute
+                    have = selfsetup.has_model(self.docs.url, self.docs.embed_model)
+                    if have is not None:
+                        break
+                    time.sleep(10)
+                if have is False:
+                    self._ui(self._write, "Downloading the search model for 'Ask my docs' in the background…\n\n",
+                             "dim")
+                    if selfsetup.pull_model(self.docs.url, self.docs.embed_model):
+                        self._ui(self._write, "Smarter document search is ready.\n\n", "dim")
+            except Exception:
+                log.exception("self setup failed")
+        threading.Thread(target=work, daemon=True).start()
+
     def _open_docs_folder(self):
         os.makedirs(self.cfg["docs_folder"], exist_ok=True)
         commands._open_path(self.cfg["docs_folder"])

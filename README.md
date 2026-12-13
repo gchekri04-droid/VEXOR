@@ -38,6 +38,10 @@ For a single question without switching modes, type `docs: your question`. Say `
 How it works: VEXOR splits your files into short passages and uses a small local model
 (`nomic-embed-text`, installed by Setup) to find the passages closest in *meaning* to your question.
 Without that model it falls back to keyword search. Your files never leave your PC.
+
+**Sets itself up:** the first time VEXOR starts, it installs the PDF reader and downloads the search model
+in the background if they are missing, so you never need to type commands. (On PCs with Windows Smart App
+Control, Word .docx reading may be blocked; PDFs, .txt and .md still work.)
 Answers can still be wrong, so check the cited page for anything important.
 Only add documents you're allowed to keep on this PC, and keep confidential work files out of it.
 

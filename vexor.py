@@ -68,6 +68,7 @@ class VexorApp(DocsMixin, RemindersMixin, GitMixin):
         else:
             self._greet()
         self._check_brain()
+        self._self_setup()
         if self.reminders.missed:
             root.after(800, self._announce_missed)
 
