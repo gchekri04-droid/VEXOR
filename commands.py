@@ -57,6 +57,8 @@ SITES = {
     "public apis": "https://github.com/public-apis/public-apis",
 }
 
+REPORT_URL = "https://github.com/gchekri04-droid/VEXOR/issues/new"
+
 LEARN = """Your learning path (say "open <name>"):
 1. first contributions — make your first real GitHub contribution (start here!)
 2. roadmap — pick a path: web, AI, backend...
@@ -102,6 +104,7 @@ HELP = """Things I can do instantly:
 • "timer 10 minutes"  •  "remind me in 20 minutes to stretch" / "remind me at 3 pm to call back"
 • "reminders" (see them)  •  "cancel reminder 2"  •  "cancel all reminders"
 • "start with windows" (so reminders ring after a restart)  •  "don't start with windows"
+• "report a problem" (a bug, or an AI answer that was wrong or offensive)
 Anything else, just ask — my AI brain will answer."""
 
 
@@ -147,6 +150,11 @@ def handle(text, assistant_name="VEXOR"):
 
     if t in ("learn", "learning", "what should i learn", "learning path", "best repos", "best github"):
         return LEARN
+
+    if t in ("report a problem", "report", "report a bug", "report an answer", "report this answer"):
+        webbrowser.open(REPORT_URL)
+        return ("I've opened VEXOR's report page. Say what you asked and what went wrong. "
+                "The page is public, so leave out anything private.")
 
     if t in ("git help", "github help", "git basics", "how does git work", "how does github work"):
         return GIT_TIPS

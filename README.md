@@ -92,6 +92,7 @@ Edit `config.json` in Notepad:
   VEXOR loads the model as soon as it starts, so your first answer is fast. Use `-1` to keep it loaded until Ollama closes.
 
 ## Good to know
+- Got a wrong or offensive answer, or found a bug? Say `report a problem`. What VEXOR stores and sends: [PRIVACY.md](PRIVACY.md).
 - The AI brain (Ollama) runs on your own PC: free, private, works offline. Answers can be
   wrong sometimes, and it's slower on older PCs.
 - The status bar shows how long each answer took to start ("first words in …s").

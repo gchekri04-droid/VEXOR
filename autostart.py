@@ -6,6 +6,9 @@
 "don't start with windows" -> removes that file.
 
 Nothing is installed and no settings outside your own Startup folder are touched.
+
+The Microsoft Store version can't write to the Startup folder, so there both commands open Windows'
+own Startup apps page, where VEXOR has an on/off switch.
 """
 import ntpath
 import os
@@ -16,6 +19,8 @@ TURN_ON = {"start with windows", "start vexor with windows", "open at startup", 
            "start on startup", "autostart on", "run at startup", "launch at startup"}
 TURN_OFF = {"don't start with windows", "do not start with windows", "stop starting with windows",
             "autostart off", "don't open at startup", "do not open at startup", "remove from startup"}
+
+STATUS = {"do you start with windows", "autostart", "startup status"}
 
 
 def startup_dir():
@@ -64,13 +69,21 @@ def disable():
     return "VEXOR isn't set to start with Windows."
 
 
-def handle(text, vexor_dir, exe=None):
+def open_startup_settings(opener=None):
+    (opener or os.startfile)("ms-settings:startupapps")
+    return ("I've opened Windows' Startup apps page. Find VEXOR there and switch it on to start with Windows, "
+            "or off to stop.")
+
+
+def handle(text, vexor_dir, exe=None, store=False, opener=None):
     low = re.sub(r"\s+", " ", text.lower().replace("’", "'")).strip(" .!?")
+    if store and low in TURN_ON | TURN_OFF | STATUS:
+        return open_startup_settings(opener)
     if low in TURN_ON:
         return enable(vexor_dir, exe)
     if low in TURN_OFF:
         return disable()
-    if low in ("do you start with windows", "start with windows?", "autostart", "startup status"):
+    if low in STATUS:
         return "Yes, VEXOR starts with Windows." if is_enabled() else \
             'No. Say "start with windows" to turn it on.'
     return None
