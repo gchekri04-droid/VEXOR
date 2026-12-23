@@ -1,5 +1,6 @@
 # Installs the Store package on this (throwaway) build machine and checks that VEXOR runs from it.
 # It signs a temporary copy with a temporary certificate. The real package is left unsigned: the Store signs it.
+# Run it in Windows PowerShell 5.1, where the certificate and Appx commands are built in.
 # This does not test Smart App Control, which only accepts the Store's own signature.
 param([Parameter(Mandatory)][string]$Package, [Parameter(Mandatory)][string]$SdkBin)
 $ErrorActionPreference = 'Stop'
@@ -7,14 +8,13 @@ $ErrorActionPreference = 'Stop'
 [xml]$m = Get-Content dist\msix\AppxManifest.xml
 $cert = New-SelfSignedCertificate -Type Custom -Subject $m.Package.Identity.Publisher -KeyUsage DigitalSignature `
   -CertStoreLocation Cert:\CurrentUser\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
-Export-Certificate $cert -FilePath "$env:TEMP\vexor-test.cer" | Out-Null
+Export-Certificate -Cert $cert -FilePath "$env:TEMP\vexor-test.cer" | Out-Null
 Import-Certificate "$env:TEMP\vexor-test.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 $copy = "$env:TEMP\vexor-test.msix"
 Copy-Item $Package $copy -Force
 & "$SdkBin\signtool.exe" sign /fd SHA256 /sha1 $cert.Thumbprint $copy
 if ($LASTEXITCODE -ne 0) { throw 'test signing failed' }
 
-Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue
 Add-AppxPackage $copy
 $pkg = Get-AppxPackage $m.Package.Identity.Name
 if (-not $pkg) { throw 'the package did not install' }
