@@ -22,6 +22,7 @@ import memory
 import ollama_setup
 import reminders
 import selfsetup
+import store_app
 from brain import Brain
 from settings import DATA_DIR, FROZEN, HERE, load_config, save_config, system_prompt
 from voice import Voice
@@ -250,9 +251,11 @@ class VexorApp(DocsMixin, RemindersMixin, GitMixin):
             self._commit_message()
             return
         if ollama_setup.wants_install(text):
-            self._say(ollama_setup.install_ollama(), speak=False)
+            install = ollama_setup.open_ollama_page if store_app.is_store_app() else ollama_setup.install_ollama
+            self._say(install(), speak=False)
             return
-        reply = autostart.handle(text, HERE, sys.executable if FROZEN else None)
+        reply = autostart.handle(text, HERE, sys.executable if FROZEN else None,
+                                 store=store_app.is_store_app())
         if reply is not None:
             self._say(reply, speak=False)
             return
@@ -354,7 +357,7 @@ def selftest(path):
     """Used by the app build: check that everything VEXOR needs is inside the app, then quit."""
     import importlib
     names = ["app_docs", "app_git", "app_reminders", "autostart", "brain", "commands", "docs", "hud",
-             "memory", "ollama_setup", "reminders", "selfsetup", "settings", "voice",
+             "memory", "ollama_setup", "reminders", "selfsetup", "settings", "store_app", "voice",
              "pyttsx3", "speech_recognition", "pypdf", "docx"]
     lines = []
     for n in names:
@@ -369,6 +372,7 @@ def selftest(path):
         lines.append("ok tkinter window")
     except Exception as e:
         lines.append(f"FAIL tkinter window: {e}")
+    lines.append(f"store package {store_app.package_name()}")
     lines.append(f"data folder {DATA_DIR}")
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")

@@ -2,10 +2,12 @@ name: windows app
 
 # Builds the VEXOR Windows installer. Every push makes a test build (download it from the run's
 # "Artifacts"); pushing a tag like v1.0.0 also publishes it as a GitHub Release.
+# It also makes the Microsoft Store package (see packaging/STORE.md).
 on:
   push:
     branches: [main]
     tags: ["v*"]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -22,7 +24,7 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt pyaudio pyinstaller
+          python -m pip install -r requirements.txt pyaudio pyinstaller pillow
       - name: Version
         shell: bash
         run: |
@@ -51,6 +53,28 @@ jobs:
         with:
           name: VEXOR-Setup-${{ env.VERSION }}
           path: dist/VEXOR-Setup-*.exe
+      - name: Make the Microsoft Store package
+        shell: pwsh
+        env:
+          STORE_NAME: ${{ vars.STORE_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
+        run: |
+          python packaging\msix.py "1.0.$env:GITHUB_RUN_NUMBER.0"
+          if ($LASTEXITCODE -ne 0) { throw "could not lay out the package" }
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\makeappx.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
+          if (-not $sdk) { throw "makeappx.exe not found" }
+          "SDK_BIN=$($sdk.DirectoryName)" >> $env:GITHUB_ENV
+          & $sdk.FullName pack /o /d dist\msix /p "dist\VEXOR-Store-1.0.$env:GITHUB_RUN_NUMBER.0.msix"
+          if ($LASTEXITCODE -ne 0) { throw "makeappx failed" }
+      - name: Check the Store package installs and runs
+        shell: powershell
+        run: packaging\test-msix.ps1 -Package (Get-Item dist\VEXOR-Store-*.msix).FullName -SdkBin $env:SDK_BIN
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VEXOR-Store
+          path: dist/VEXOR-Store-*.msix
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash

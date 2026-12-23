@@ -9,9 +9,11 @@ import os
 import shutil
 import subprocess
 import time
+import webbrowser
 
 CREATE_NO_WINDOW = 0x08000000
 DETACHED_PROCESS = 0x00000008
+DOWNLOAD_PAGE = "https://ollama.com/download"
 INSTALL_WORDS = {"install ollama", "install my brain", "install the brain", "set up ollama", "setup ollama"}
 WINGET_ARGS = ["install", "--id", "Ollama.Ollama", "-e", "--accept-package-agreements",
                "--accept-source-agreements"]
@@ -69,6 +71,13 @@ def install_ollama(which=shutil.which, popen=subprocess.Popen):
             "my AI brain (about 2 GB, one time).")
 
 
+def open_ollama_page(opener=webbrowser.open):
+    """Microsoft Store version: Ollama is installed from its own website, not by VEXOR."""
+    opener(DOWNLOAD_PAGE)
+    return ("I've opened Ollama's download page. Install it, then click Reconnect and I'll download "
+            "my AI brain (about 2 GB, one time).")
+
+
 NOT_INSTALLED = ("I need the free Ollama app as my AI brain, and it isn't installed yet. "
-                 "Say \"install ollama\" and I'll install it for you, or get it from ollama.com. "
+                 "Say \"install ollama\" and I'll help you get it, or get it from ollama.com. "
                  "My instant commands work in the meantime.")
