@@ -5,3 +5,6 @@ vexor.log
 docs_index.json
 memory.json
 reminders.json
+build/
+dist/
+*.spec

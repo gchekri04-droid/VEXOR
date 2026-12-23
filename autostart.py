@@ -1,6 +1,7 @@
 """Start VEXOR when you sign in to Windows, so reminders can ring even if you forgot to open it.
 
 "start with windows"  -> puts a small VEXOR.vbs in your Startup folder that runs Start-VEXOR.bat
+                         (or VEXOR.exe in the installed app)
                          hidden, with --minimized (VEXOR opens in the taskbar, quietly).
 "don't start with windows" -> removes that file.
 
@@ -35,21 +36,22 @@ def is_enabled():
     return bool(p and os.path.isfile(p))
 
 
-def script_for(vexor_dir):
-    bat = ntpath.join(vexor_dir, "Start-VEXOR.bat")  # always a Windows path
+def script_for(vexor_dir, exe=None):
+    """exe: the installed VEXOR.exe; without it, the Start-VEXOR.bat next to the code is used."""
+    bat = exe or ntpath.join(vexor_dir, "Start-VEXOR.bat")  # always a Windows path
     # In VBScript a quote inside a string is written twice: """C:\path\Start-VEXOR.bat"" --minimized"
     # Run(..., 0, False): 0 = hidden window, False = don't wait.
     return ('Set shell = CreateObject("WScript.Shell")\r\n'
             f'shell.Run """{bat}"" --minimized", 0, False\r\n')
 
 
-def enable(vexor_dir):
+def enable(vexor_dir, exe=None):
     p = file_path()
     if not p:
         return "Start with Windows only works on Windows."
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8", newline="") as f:  # keep the \r\n exactly as written
-        f.write(script_for(vexor_dir))
+        f.write(script_for(vexor_dir, exe))
     return ("Done. VEXOR will open quietly in the taskbar when you sign in to Windows, so reminders can ring. "
             "Say \"don't start with windows\" to undo.")
 
@@ -62,10 +64,10 @@ def disable():
     return "VEXOR isn't set to start with Windows."
 
 
-def handle(text, vexor_dir):
+def handle(text, vexor_dir, exe=None):
     low = re.sub(r"\s+", " ", text.lower().replace("’", "'")).strip(" .!?")
     if low in TURN_ON:
-        return enable(vexor_dir)
+        return enable(vexor_dir, exe)
     if low in TURN_OFF:
         return disable()
     if low in ("do you start with windows", "start with windows?", "autostart", "startup status"):

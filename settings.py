@@ -1,9 +1,24 @@
 """VEXOR's settings (config.json) and the instructions given to the AI brain."""
 import json
 import os
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CONFIG_PATH = os.path.join(HERE, "config.json")
+# Installed app (built with PyInstaller): the program folder may not be writable, so notes, reminders,
+# settings and the log live in %LOCALAPPDATA%\VEXOR. Run from source, they stay next to the code as before.
+FROZEN = bool(getattr(sys, "frozen", False))
+
+
+def data_dir(frozen=FROZEN, env=os.environ, here=HERE):
+    if not frozen:
+        return here
+    base = env.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
+    return os.path.join(base, "VEXOR")
+
+
+DATA_DIR = data_dir()
+os.makedirs(DATA_DIR, exist_ok=True)
+CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 DEFAULT_CONFIG = {
     "assistant_name": "VEXOR",
     "your_name": "",

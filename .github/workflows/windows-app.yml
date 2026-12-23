@@ -1,0 +1,59 @@
+name: windows app
+
+# Builds the VEXOR Windows installer. Every push makes a test build (download it from the run's
+# "Artifacts"); pushing a tag like v1.0.0 also publishes it as a GitHub Release.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyaudio pyinstaller
+      - name: Version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF#refs/tags/v}"; else v="0.0.${GITHUB_RUN_NUMBER}"; fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+      - name: Build the app
+        run: >
+          pyinstaller --noconfirm --windowed --name VEXOR --icon assets/vexor.ico
+          --hidden-import pyttsx3.drivers --hidden-import pyttsx3.drivers.sapi5
+          --collect-data speech_recognition
+          vexor.py
+      - name: Check the built app starts and has everything inside
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\VEXOR\VEXOR.exe -ArgumentList '--selftest', "$PWD\selftest.txt" -Wait -PassThru
+          Get-Content selftest.txt
+          if ($p.ExitCode -ne 0) { throw "self-test failed" }
+      - name: Make the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          & $iscc "/DAppVersion=$env:VERSION" packaging\vexor.iss
+          if ($LASTEXITCODE -ne 0) { throw "installer build failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VEXOR-Setup-${{ env.VERSION }}
+          path: dist/VEXOR-Setup-*.exe
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/VEXOR-Setup-*.exe --title "VEXOR $VERSION" --notes-file packaging/RELEASE.md

@@ -61,3 +61,8 @@ class SelfSetupTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_installed_app_never_runs_pip():
+    assert selfsetup.missing_packages({"no_such_module_xyz": "x"}, frozen=True) == []
+    assert selfsetup.missing_packages({"no_such_module_xyz": "x"}, frozen=False) == ["x"]

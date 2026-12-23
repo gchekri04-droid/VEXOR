@@ -5,7 +5,18 @@
 VEXOR is a free assistant for Windows that
 chats, talks back, controls your PC, and helps you learn GitHub.
 
-## Install (one time)
+## Install the app (new, easiest)
+1. Go to **[Releases](https://github.com/gchekri04-droid/VEXOR/releases)** and download **VEXOR-Setup-x.y.z.exe**.
+2. Run it. It installs for you only, no admin rights and no Python needed, and adds VEXOR to the Start menu and desktop.
+3. Leave **Install Ollama** ticked if you don't have it yet: it's VEXOR's free AI brain.
+4. Open VEXOR. The first time, it starts its brain by itself and downloads the AI model (about 2 GB, one time).
+   If Ollama is missing, say **install ollama** and VEXOR installs it for you.
+
+The app isn't code-signed yet, so Windows may say "Windows protected your PC" (click **More info → Run anyway** only
+if you downloaded it from the Releases page). If Smart App Control blocks it, keep Smart App Control on and use the
+from-source install below instead. Your notes, reminders and settings live in `%LOCALAPPDATA%\VEXOR`.
+
+## Install from source (one time)
 1. Unzip this folder somewhere permanent, e.g. `Documents\VEXOR`.
 2. Double-click **Setup-VEXOR.bat**. If Windows shows "Windows protected your PC",
    click **More info → Run anyway** (it's a plain-text script; you can open it in Notepad to read it first).

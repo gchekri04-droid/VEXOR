@@ -19,12 +19,14 @@ import commands
 import docs
 import hud
 import memory
+import ollama_setup
 import reminders
+import selfsetup
 from brain import Brain
-from settings import HERE, load_config, save_config, system_prompt
+from settings import DATA_DIR, FROZEN, HERE, load_config, save_config, system_prompt
 from voice import Voice
 
-logging.basicConfig(filename=os.path.join(HERE, "vexor.log"), level=logging.INFO,
+logging.basicConfig(filename=os.path.join(DATA_DIR, "vexor.log"), level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("vexor")
 
@@ -42,10 +44,10 @@ class VexorApp(DocsMixin, RemindersMixin, GitMixin):
         self.voice = Voice(rate=self.cfg["voice_rate"])
         self.ui_q = queue.Queue()
         self.busy = False
-        self.docs = docs.DocLibrary(self.cfg["docs_folder"], os.path.join(HERE, "docs_index.json"))
+        self.docs = docs.DocLibrary(self.cfg["docs_folder"], os.path.join(DATA_DIR, "docs_index.json"))
         self.docs_mode = False
-        self.memory = memory.Memory(os.path.join(HERE, "memory.json"))
-        self.reminders = reminders.Reminders(os.path.join(HERE, "reminders.json"))
+        self.memory = memory.Memory(os.path.join(DATA_DIR, "memory.json"))
+        self.reminders = reminders.Reminders(os.path.join(DATA_DIR, "reminders.json"))
 
         root.title(f"{self.name} — Personal Assistant")
         root.geometry("1020x680")
@@ -202,6 +204,22 @@ class VexorApp(DocsMixin, RemindersMixin, GitMixin):
     def _check_brain(self):
         def work():
             ok, msg = self.brain.status()
+            if not ok and self.brain.installed_models() is None:  # Ollama isn't answering
+                exe = ollama_setup.find_ollama()
+                if exe is None:
+                    self._ui(self._set_status, "○ Brain not installed", ERR)
+                    self._ui(self._say, ollama_setup.NOT_INSTALLED, "err", False)
+                    return
+                self._ui(self._set_status, "Starting my AI brain…", ACCENT)
+                ollama_setup.start_ollama(exe)
+                ollama_setup.wait_until_up(lambda: self.brain.installed_models() is not None, 20)
+                ok, msg = self.brain.status()
+            if not ok and self.brain.installed_models() is not None:  # running, but the model is missing
+                self._ui(self._say, f"Downloading my AI brain ({self.brain.model}, about 2 GB, one time). "
+                                    "This can take a while. My instant commands work in the meantime.", "dim", False)
+                self._ui(self._set_status, "Downloading my AI brain… (one time)", ACCENT)
+                if selfsetup.pull_model(self.brain.url, self.brain.model):
+                    ok, msg = self.brain.status()
             self._ui(self._set_status, ("● " if ok else "○ ") + msg, ACCENT if ok else ERR)
             if not ok:
                 self._ui(self._say, "My AI brain is offline, but commands still work. " + msg, "err", False)
@@ -231,7 +249,10 @@ class VexorApp(DocsMixin, RemindersMixin, GitMixin):
         if "commit message" in text.lower():
             self._commit_message()
             return
-        reply = autostart.handle(text, HERE)
+        if ollama_setup.wants_install(text):
+            self._say(ollama_setup.install_ollama(), speak=False)
+            return
+        reply = autostart.handle(text, HERE, sys.executable if FROZEN else None)
         if reply is not None:
             self._say(reply, speak=False)
             return
@@ -329,7 +350,35 @@ class VexorApp(DocsMixin, RemindersMixin, GitMixin):
         threading.Thread(target=work, daemon=True).start()
 
 
+def selftest(path):
+    """Used by the app build: check that everything VEXOR needs is inside the app, then quit."""
+    import importlib
+    names = ["app_docs", "app_git", "app_reminders", "autostart", "brain", "commands", "docs", "hud",
+             "memory", "ollama_setup", "reminders", "selfsetup", "settings", "voice",
+             "pyttsx3", "speech_recognition", "pypdf", "docx"]
+    lines = []
+    for n in names:
+        try:
+            importlib.import_module(n)
+            lines.append(f"ok {n}")
+        except Exception as e:  # report every problem, not just the first
+            lines.append(f"FAIL {n}: {e}")
+    try:
+        r = tk.Tk()
+        r.destroy()
+        lines.append("ok tkinter window")
+    except Exception as e:
+        lines.append(f"FAIL tkinter window: {e}")
+    lines.append(f"data folder {DATA_DIR}")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return 0 if not any(x.startswith("FAIL") for x in lines) else 1
+
+
 def main():
+    if "--selftest" in sys.argv[1:]:
+        i = sys.argv.index("--selftest")
+        sys.exit(selftest(sys.argv[i + 1] if len(sys.argv) > i + 1 else "vexor-selftest.txt"))
     root = tk.Tk()
     VexorApp(root, minimized="--minimized" in sys.argv[1:])
     root.mainloop()

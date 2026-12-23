@@ -20,7 +20,9 @@ NEEDED = {"pypdf": "pypdf"}  # import name -> pip package
 CREATE_NO_WINDOW = 0x08000000  # Windows: run pip without flashing a console
 
 
-def missing_packages(needed=NEEDED, find=importlib.util.find_spec):
+def missing_packages(needed=NEEDED, find=importlib.util.find_spec, frozen=None):
+    if getattr(sys, "frozen", False) if frozen is None else frozen:
+        return []  # the installed app already has everything inside it, and has no pip
     return [pkg for mod, pkg in needed.items() if find(mod) is None]
 
 
