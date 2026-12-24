@@ -24,8 +24,10 @@ DEFAULT_CONFIG = {
     "your_name": "",
     "model": "llama3.2",
     "speak_replies": True,
+    "shift": "night",
     "voice_rate": 185,
     "keep_alive": "30m",
+    "context_size": 4096,
     "docs_folder": os.path.join(os.path.expanduser("~"), "Documents", "VEXOR Docs"),
 }
 
@@ -54,7 +56,8 @@ def system_prompt(cfg):
         "Help with any everyday topic: questions, explanations, writing, planning, study and tech. "
         "You know technology and engineering well, including programming, Python, and industrial "
         "automation such as PLCs, SCADA, alarms and OPC UA (an open standard that lets machines and "
-        "software from different makers share data securely). "
+        "software from different makers share data securely) and alarm management (ISA-18.2 and EEMUA 191 "
+        "are its main guides: they are about alarm systems in process plants). "
         "Answer well-known topics directly from what you know. "
         "Only mention git or GitHub when the user asks about them; then explain simply, step by step, "
         "with the matching GitHub Desktop button. "

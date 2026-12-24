@@ -55,11 +55,13 @@ def test_forget_everything_needs_confirmation(tmp_path):
 def test_relevant_notes_go_to_the_brain(tmp_path):
     m = mem(tmp_path)
     m.add("my standup is at 9:30")
-    assert "9:30" in m.prompt_block("when is standup?")
+    assert "9:30" in m.always_block()
+    assert m.question_block("when is standup?") == ""  # not sent twice
     for i in range(30):
         m.add(f"filler note number {i} about gardening")
-    block = m.prompt_block("when is my standup?")
+    block = m.question_block("when is my standup?")
     assert "9:30" in block and block.count("\n- ") <= memory.TOP_K
+    assert m.always_block() == ""  # the instructions stay the same from question to question
 
 
 def test_normal_chat_is_not_a_command(tmp_path):

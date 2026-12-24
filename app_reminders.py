@@ -10,6 +10,7 @@ import reminders
 class RemindersMixin:
     def _tick_reminders(self):
         try:
+            self._show_numbers()
             if not self.busy:  # never interrupt an answer that is still being written
                 for it in self.reminders.due():
                     self._alert(reminders.Reminders.announce(it))
@@ -18,8 +19,7 @@ class RemindersMixin:
         self.root.after(1000, self._tick_reminders)
 
     def _alert(self, text):
-        self._write(f"{self.name}: ", "bot")
-        self._write(text + "\n\n", "alarm")
+        self._add("bot", text, "alarm")
         self._beep()
         try:  # bring the window to the front for a moment so the reminder is seen
             self.root.deiconify()
@@ -28,7 +28,7 @@ class RemindersMixin:
             self.root.after(1500, lambda: self.root.attributes("-topmost", False))
         except tk.TclError:
             pass
-        if self.speak_var.get():
+        if self.cfg["speak_replies"]:
             self.voice.speak(text.replace("⏰", "").strip())
 
     def _beep(self):
@@ -65,4 +65,5 @@ class RemindersMixin:
             if keep:
                 self.root.iconify()
                 return
+        self.voice.close()
         self.root.destroy()
