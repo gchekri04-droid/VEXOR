@@ -26,6 +26,7 @@ DEFAULT_CONFIG = {
     "speak_replies": True,
     "voice_rate": 185,
     "keep_alive": "30m",
+    "context_size": 4096,
     "docs_folder": os.path.join(os.path.expanduser("~"), "Documents", "VEXOR Docs"),
 }
 

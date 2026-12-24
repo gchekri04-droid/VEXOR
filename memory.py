@@ -101,8 +101,18 @@ class Memory:
         ranked = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)
         return [self.notes[i]["text"] for i in ranked[:k] if scores[i] > 0]
 
-    def prompt_block(self, question):
-        notes = self.relevant(question)
+    def always_block(self):
+        """The notes when there are only a few: they never change between questions, so they sit in the
+        instructions, which the brain only has to read once."""
+        return self._block([n["text"] for n in self.notes]) if len(self.notes) <= ALL_IF_AT_MOST else ""
+
+    def question_block(self, question):
+        """With many notes, the ones that matter for this question. They go next to the question, not in the
+        instructions: changing the instructions makes the brain read the whole chat again."""
+        return self._block(self.relevant(question)) if len(self.notes) > ALL_IF_AT_MOST else ""
+
+    @staticmethod
+    def _block(notes):
         if not notes:
             return ""
         return ("\n\nThings the user asked you to remember (use them when relevant, don't recite them "

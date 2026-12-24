@@ -12,6 +12,7 @@ The index is cached in docs_index.json and only changed files are re-read.
 """
 import json
 import math
+import operator
 import os
 import re
 import urllib.error
@@ -79,11 +80,13 @@ def words(text):
     return [w for w in WORD.findall(text.lower()) if w not in STOP and len(w) > 1]
 
 
+# math.sumprod came with Python 3.12 and is much faster
+_dot = getattr(math, "sumprod", None) or (lambda a, b: sum(map(operator.mul, a, b)))
+
+
 def cosine(a, b):
-    dot = sum(x * y for x, y in zip(a, b))
-    na = math.sqrt(sum(x * x for x in a))
-    nb = math.sqrt(sum(y * y for y in b))
-    return dot / (na * nb) if na and nb else 0.0
+    na, nb = math.hypot(*a), math.hypot(*b)
+    return _dot(a, b) / (na * nb) if na and nb else 0.0
 
 
 def keyword_scores(question, chunks):
@@ -109,18 +112,21 @@ def keyword_scores(question, chunks):
 
 # ---------- the library ----------
 class DocLibrary:
-    def __init__(self, folder, index_path, ollama_url="http://localhost:11434", embed_model=EMBED_MODEL):
+    def __init__(self, folder, index_path, ollama_url="http://127.0.0.1:11434", embed_model=EMBED_MODEL,
+                 keep_alive="30m"):
         self.folder = folder
         self.index_path = index_path
         self.url = ollama_url.rstrip("/")
         self.embed_model = embed_model
+        self.keep_alive = keep_alive  # without this Ollama unloads the search model after 5 minutes
         self.chunks = []  # {"file", "page", "text", "vec"}
         self.files = {}  # file -> modified time
         self.mode = "keyword"  # or "meaning"
         self.problems = []  # (file, message) for files that couldn't be read
-        self._load_index()
+        self._loaded = False  # the index is read on first use, so a big one never delays the window
 
     def _load_index(self):
+        self._loaded = True
         try:
             with open(self.index_path, encoding="utf-8") as f:
                 data = json.load(f)
@@ -135,7 +141,8 @@ class DocLibrary:
 
     def embed(self, texts):
         """Embeddings from Ollama, or None if the embedding model isn't available."""
-        body = json.dumps({"model": self.embed_model, "input": texts}).encode()
+        body = json.dumps({"model": self.embed_model, "input": texts,
+                           "keep_alive": self.keep_alive}).encode()
         req = urllib.request.Request(self.url + "/api/embed", data=body,
                                      headers={"Content-Type": "application/json"})
         try:
@@ -158,6 +165,8 @@ class DocLibrary:
 
     def refresh(self):
         """Re-read new or changed files, drop deleted ones. Returns (files, passages, changed)."""
+        if not self._loaded:
+            self._load_index()
         os.makedirs(self.folder, exist_ok=True)
         current = {os.path.relpath(p, self.folder): os.path.getmtime(p) for p in self.list_files()}
         changed = [f for f, m in current.items() if self.files.get(f) != m]
@@ -180,15 +189,18 @@ class DocLibrary:
             self.chunks += new
         # embed any passages that don't have a vector yet (new ones, or after the model was installed)
         todo = [c for c in self.chunks if c["vec"] is None]
+        embedded = False
         for i in range(0, len(todo), 32):
             batch = todo[i:i + 32]
             vecs = self.embed([c["text"] for c in batch])
             if vecs is None:
                 break
+            embedded = True
             for c, v in zip(batch, vecs):
                 c["vec"] = v
         self.mode = "meaning" if self.chunks and all(c["vec"] is not None for c in self.chunks) else "keyword"
-        self._save_index()
+        if changed or gone or embedded:  # writing a big index before every question is slow
+            self._save_index()
         return len(self.files), len(self.chunks), len(changed) + len(gone)
 
     def search(self, question, k=TOP_K):

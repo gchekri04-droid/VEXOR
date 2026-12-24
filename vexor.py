@@ -24,7 +24,7 @@ import reminders
 import selfsetup
 from brain import Brain
 from settings import DATA_DIR, FROZEN, HERE, load_config, save_config, system_prompt
-from voice import Voice
+from voice import Sentences, Voice
 
 logging.basicConfig(filename=os.path.join(DATA_DIR, "vexor.log"), level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(message)s")
@@ -40,13 +40,17 @@ class VexorApp(DocsMixin, RemindersMixin, GitMixin):
         self.minimized_start = minimized  # started by Windows at sign-in: stay quiet in the taskbar
         self.cfg = load_config()
         self.name = self.cfg["assistant_name"]
-        self.brain = Brain(self.cfg["model"], system_prompt(self.cfg), keep_alive=self.cfg["keep_alive"])
+        self.memory = memory.Memory(os.path.join(DATA_DIR, "memory.json"))
+        self.brain = Brain(self.cfg["model"], self._instructions(), keep_alive=self.cfg["keep_alive"],
+                           context=self.cfg["context_size"])
         self.voice = Voice(rate=self.cfg["voice_rate"])
         self.ui_q = queue.Queue()
         self.busy = False
-        self.docs = docs.DocLibrary(self.cfg["docs_folder"], os.path.join(DATA_DIR, "docs_index.json"))
+        self.docs = docs.DocLibrary(self.cfg["docs_folder"], os.path.join(DATA_DIR, "docs_index.json"),
+                                    keep_alive=self.cfg["keep_alive"])
         self.docs_mode = False
-        self.memory = memory.Memory(os.path.join(DATA_DIR, "memory.json"))
+        if self.cfg["speak_replies"]:
+            self.voice.warm_up()
         self.reminders = reminders.Reminders(os.path.join(DATA_DIR, "reminders.json"))
 
         root.title(f"{self.name} — Personal Assistant")
@@ -137,6 +141,10 @@ class VexorApp(DocsMixin, RemindersMixin, GitMixin):
         return hud.GlowButton(parent, text, cmd, font=(self.f_body, 9 if small else 11, "bold" if primary else "normal"),
                               primary=primary, padx=12 if small else 16, pady=5 if small else 9)
 
+    def _instructions(self):
+        """What the brain is told before every chat. Only changes when your name or notes change."""
+        return system_prompt(self.cfg) + self.memory.always_block()
+
     # thread-safe UI updates: worker threads put callables on ui_q
     def _ui(self, fn, *args):
         self.ui_q.put((fn, args))
@@ -148,7 +156,7 @@ class VexorApp(DocsMixin, RemindersMixin, GitMixin):
                 fn(*args)
         except queue.Empty:
             pass
-        self.root.after(50, self._drain_ui_queue)
+        self.root.after(25, self._drain_ui_queue)
 
     def _write(self, text, tag=None):
         self.chat.configure(state="normal")
@@ -176,7 +184,7 @@ class VexorApp(DocsMixin, RemindersMixin, GitMixin):
                                       parent=self.root)
         self.cfg["your_name"] = (name or "").strip()
         save_config(self.cfg)
-        self.brain.system_prompt = system_prompt(self.cfg)
+        self.brain.system_prompt = self._instructions()
         self._greet()
 
     def _greet(self):
@@ -288,8 +296,9 @@ class VexorApp(DocsMixin, RemindersMixin, GitMixin):
         self._ask_brain(text)
 
     def _ask_brain(self, text):
-        # give the brain the notes that matter for this question (kept on this PC only)
-        self.brain.system_prompt = system_prompt(self.cfg) + self.memory.prompt_block(text)
+        self.brain.system_prompt = self._instructions()
+        notes = self.memory.question_block(text)  # the notes that matter for this question (kept on this PC only)
+        self.voice.hush()
         self.busy = True
         self._set_status("Thinking…", ACCENT)
         self._write(f"{self.name}: ", "bot")
@@ -297,21 +306,26 @@ class VexorApp(DocsMixin, RemindersMixin, GitMixin):
         speak = self.speak_var.get()  # read Tk variables on the UI thread only
 
         def work():
-            parts = []
+            parts, sentences = [], Sentences()
             log.info("question sent to brain (%d chars)", len(text))
             try:
-                for piece in self.brain.chat_stream(text):
+                for piece in self.brain.chat_stream(text, notes):
                     if not parts:
                         log.info("first words received")
                         self._ui(self.dots.stop)
                     parts.append(piece)
                     self._ui(self._write, piece)
+                    if speak:  # start talking after the first sentence, not after the whole answer
+                        for s in sentences.feed(piece):
+                            self.voice.speak(s)
                 self._ui(self.dots.stop)
                 self._ui(self._write, "\n\n")
                 if speak:
-                    self.voice.speak("".join(parts))
+                    self.voice.speak(sentences.rest())
                 fw = self.brain.last_first_words
                 timing = f" · first words in {fw:.1f}s" if fw is not None else ""
+                if self.brain.last_speed:
+                    timing += f" · {self.brain.last_speed:.0f} tokens/s"
                 self._ui(self._set_status, f"● Brain online ({self.brain.model}){timing}", ACCENT)
                 log.info("answer complete (%d chars), first words after %s s", len("".join(parts)),
                          f"{fw:.1f}" if fw is not None else "?")
@@ -354,7 +368,7 @@ def selftest(path):
     """Used by the app build: check that everything VEXOR needs is inside the app, then quit."""
     import importlib
     names = ["app_docs", "app_git", "app_reminders", "autostart", "brain", "commands", "docs", "hud",
-             "memory", "ollama_setup", "reminders", "selfsetup", "settings", "voice",
+             "memory", "ollama_setup", "quick", "reminders", "selfsetup", "settings", "voice",
              "pyttsx3", "speech_recognition", "pypdf", "docx"]
     lines = []
     for n in names:

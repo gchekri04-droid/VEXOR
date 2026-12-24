@@ -31,6 +31,7 @@ and open the best learning pages. In VEXOR, type **learn** to see the learning p
 ## Use
 - Double-click **VEXOR** on your desktop. The first time, it asks your name.
 - Type and press Enter, or click **🎤 Talk** (or press Ctrl+Space) and speak.
+- Sums and unit conversions are instant and exact: `17 * 23`, `15% of 80`, `6 bar in psi`, `80 C to F`.
 - Say **help** to see instant commands: open apps/websites/folders, search, time, lock PC.
 - **Commit message**: pick a repo folder and VEXOR writes a commit message from your changes
   and copies it — paste it into GitHub Desktop's Summary box.
@@ -90,11 +91,13 @@ Edit `config.json` in Notepad:
 - `docs_folder` — the folder "Ask my docs" reads (default `Documents\VEXOR Docs`)
 - `keep_alive` — how long the AI model stays loaded after your last question (default `30m`).
   VEXOR loads the model as soon as it starts, so your first answer is fast. Use `-1` to keep it loaded until Ollama closes.
+- `context_size` — how much text the model can see at once (default `4096`). Bigger needs more memory and is slower
 
 ## Good to know
 - The AI brain (Ollama) runs on your own PC: free, private, works offline. Answers can be
   wrong sometimes, and it's slower on older PCs.
-- The status bar shows how long each answer took to start ("first words in …s").
+- The status bar shows how long each answer took to start ("first words in …s") and how fast it was written.
+- With Speak replies on, VEXOR starts talking after the first sentence instead of waiting for the whole answer.
 - Voice *listening* uses Google's free speech service, so it needs internet.
   Voice *speaking* works offline.
 

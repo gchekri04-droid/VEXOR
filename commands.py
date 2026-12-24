@@ -4,6 +4,7 @@ handle(text) returns a reply string if the text was a command, otherwise None
 (then the question goes to the AI brain instead).
 """
 import datetime
+import difflib
 import os
 import re
 import shutil
@@ -11,6 +12,8 @@ import subprocess
 import sys
 import urllib.parse
 import webbrowser
+
+import quick
 
 IS_WINDOWS = sys.platform.startswith("win")
 HOME = os.path.expanduser("~")
@@ -88,6 +91,7 @@ GIT_TIPS = """Git basics (GitHub Desktop button in brackets):
 Tip: say "commit message" and I'll write one from your changes."""
 
 HELP = """Things I can do instantly:
+• sums and units: "17 * 23", "15% of 80", "6 bar in psi", "80 C to F"
 • "open notepad / calculator / vs code / github desktop / chrome"
 • "open github / youtube / gmail" (websites) or "go to example.com"
 • "open downloads / documents / desktop folder"
@@ -106,6 +110,7 @@ Anything else, just ask — my AI brain will answer."""
 
 
 def _launch(target):
+    target = re.sub(r'["&|<>^%]', "", target)  # these have a special meaning in a Windows command line
     if not IS_WINDOWS:
         return False
     try:
@@ -131,18 +136,48 @@ def _open_path(path):
     return True
 
 
+POLITE = re.compile(r"^(?:please|can you|could you|would you|will you|i want you to|i want to|i'd like to|let's|"
+                    r"just|now)\s+", re.I)
+
+
+def plain(text, assistant_name="VEXOR"):
+    """Take off what people say around a command: "hey VEXOR, can you open notepad please?" -> "open notepad"."""
+    t = text.strip().rstrip("?.! ")
+    t = re.sub(rf"^(?:(?:hey|ok|okay|hi)[,\s]+)?{re.escape(assistant_name)}\b[,\s]*", "", t, flags=re.I)
+    t = re.sub(r"[,\s]+(?:please|thanks|thank you|for me)$", "", t, flags=re.I)
+    while POLITE.match(t):
+        t = POLITE.sub("", t, count=1)
+    return t.strip()
+
+
+def closest(name):
+    """The app, site or folder this was probably meant to be ("notpad" -> "notepad"), or the name unchanged."""
+    known = [*APPS, *SITES, *FOLDERS]
+    if name in known or len(name) < 4 or "." in name:
+        return name
+    return (difflib.get_close_matches(name, known, n=1, cutoff=0.8) or [name])[0]
+
+
 def handle(text, assistant_name="VEXOR"):
-    t = text.lower().strip().rstrip("?.!")
-    t = re.sub(rf"^(hey |ok |okay )?{assistant_name.lower()}[,\s]*", "", t).strip()
+    t = plain(text, assistant_name).lower()
     if not t:
         return "Yes? I'm listening."
+
+    m = re.match(r"^open\s+(.+?)\s+and\s+(?:open\s+)?(.+)$", t)
+    if m and all(closest(re.sub(r"^(my|the)\s+|\s+(folder|app|website|site)$", "", x)) in
+                 {**APPS, **SITES, **FOLDERS} for x in m.groups()):
+        return " ".join(handle("open " + x, assistant_name) for x in m.groups())
+
+    answer = quick.handle(t)
+    if answer:
+        return answer
 
     if t in ("help", "what can you do", "commands"):
         return HELP
 
-    if re.search(r"\b(time is it|the time|current time)\b", t):
+    if re.search(r"^(what time is it|(what's |what is |tell me )?the (current )?time|current time|time)( now| right now)?$", t):
         return "It's " + datetime.datetime.now().strftime("%I:%M %p").lstrip("0") + "."
-    if re.search(r"\b(the date|today's date|what day)\b", t):
+    if re.search(r"^((what's |what is |tell me )?(the date|today's date)|what day is (it|today)|date)( today| now)?$", t):
         return "Today is " + datetime.datetime.now().strftime("%A, %d %B %Y") + "."
 
     if t in ("learn", "learning", "what should i learn", "learning path", "best repos", "best github"):
@@ -163,7 +198,7 @@ def handle(text, assistant_name="VEXOR"):
         webbrowser.open("https://www.google.com/search?q=" + urllib.parse.quote_plus(q))
         return f"Searching Google for “{q}”."
 
-    m = re.match(r"^(youtube|play|search youtube for)\s+(.+?)( on youtube)?$", t)
+    m = re.match(r"^(youtube|play|search youtube for)\s+(?!devil|a game|the role)(.+?)( on youtube)?$", t)
     if m:
         q = m.group(2)
         webbrowser.open("https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(q))
@@ -179,7 +214,7 @@ def handle(text, assistant_name="VEXOR"):
 
     m = re.match(r"^(open|launch|start|run)\s+(my\s+|the\s+)?(.+?)( folder| app| website| site)?$", t)
     if m:
-        what, kind = m.group(3).strip(), (m.group(4) or "").strip()
+        what, kind = closest(m.group(3).strip()), (m.group(4) or "").strip()
         if kind != "folder" and kind not in ("website", "site") and what in APPS:
             if _launch(APPS[what]):
                 return f"Opening {what}."
@@ -198,6 +233,8 @@ def handle(text, assistant_name="VEXOR"):
         if kind != "folder" and re.match(r"^\S+\.\S+$", what):
             webbrowser.open("https://" + what)
             return f"Opening {what}."
+        if m.group(1) in ("start", "run") or len(what.split()) > 3:
+            return None  # "start a story about pumps" is a question for the brain
         if kind != "folder" and _launch(what):
             return f"Trying to open {what}."
         return f"I don't know how to open “{what}” yet. Say 'help' to see what I can open."

@@ -65,4 +65,5 @@ class RemindersMixin:
             if keep:
                 self.root.iconify()
                 return
+        self.voice.close()
         self.root.destroy()

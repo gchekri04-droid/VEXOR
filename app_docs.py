@@ -1,7 +1,6 @@
 """Ask my documents inside the VEXOR window: the docs folder, the ON/off mode and cited answers."""
 import logging
 import os
-import re
 import threading
 import time
 
@@ -58,7 +57,7 @@ class DocsMixin:
             self.docs_btn.set_colors(hud.PANEL2, hud.blend(hud.PANEL2, hud.CYAN, 0.28))
             self._say("Back to normal chat.", speak=False)
 
-    def _refresh_docs(self, announce=False, then=None):
+    def _refresh_docs(self, announce=False, then=None, quiet=False):
         """Index new or changed files in a worker thread, then optionally run `then`."""
         self.busy = True
         self._set_status("Reading your documents…", ACCENT, "think")
@@ -77,7 +76,8 @@ class DocsMixin:
                                             "Ask me anything about them.", None, False)
                 for f, err in self.docs.problems:
                     self._ui(self._write, f"Couldn't read {f}: {err}\n\n", "err")
-                self._ui(self._check_brain_quiet)
+                if not quiet:
+                    self._ui(self._check_brain_quiet)
             except Exception as e:
                 log.exception("docs refresh failed")
                 self._ui(self._say, f"I couldn't read your docs folder ({e}).", "err", False)
@@ -88,15 +88,11 @@ class DocsMixin:
         threading.Thread(target=work, daemon=True).start()
 
     def _ask_docs(self, question):
-        self._refresh_docs(then=lambda: self._answer_from_docs(question))
+        self._refresh_docs(then=lambda: self._answer_from_docs(question), quiet=True)
 
     def _answer_from_docs(self, question):
-        hits = self.docs.search(question)
         if not self.docs.chunks:
             self._say("There's nothing in your docs folder yet. Click 'Docs folder' and add some files.", speak=False)
-            return
-        if not hits:
-            self._say("I couldn't find anything about that in your documents.")
             return
         self.busy = True
         self._set_status("Reading the best passages…", ACCENT, "think")
@@ -107,6 +103,12 @@ class DocsMixin:
         def work():
             parts = []
             try:
+                hits = self.docs.search(question)  # asks the search model, so never on the window's own thread
+                if not hits:
+                    self._ui(self.dots.stop)
+                    self._ui(self._write, "I couldn't find anything about that in your documents.\n\n")
+                    self._ui(self._check_brain_quiet)
+                    return
                 for piece in self.brain.ask_stream(docs.build_prompt(question, hits)):
                     if not parts:
                         self._ui(self.dots.stop)
@@ -115,7 +117,7 @@ class DocsMixin:
                 self._ui(self.dots.stop)
                 self._ui(self._write, "\n" + docs.sources_text(hits, "".join(parts)) + "\n\n", "dim")
                 if speak:
-                    self.voice.speak(re.sub(r"\[\d+\]", "", "".join(parts)))
+                    self.voice.speak("".join(parts))
                 self._ui(self._set_status, f"● Answered from {len(hits)} passage(s) in your documents", ACCENT)
             except Exception as e:
                 log.exception("docs answer failed")
