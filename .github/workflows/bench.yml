@@ -1,0 +1,27 @@
+name: bench (temporary)
+on:
+  push:
+    branches: [claude/bench-temp]
+jobs:
+  bench:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Get Ollama
+        shell: pwsh
+        run: |
+          curl.exe -sSL -o o.zip https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip
+          Expand-Archive o.zip C:\ollama
+          "C:\ollama" >> $env:GITHUB_PATH
+      - name: Bench
+        shell: pwsh
+        run: |
+          Start-Process C:\ollama\ollama.exe serve -WindowStyle Hidden
+          Start-Sleep 5
+          ollama --version
+          foreach ($m in 'llama3.2','nomic-embed-text','qwen3.5:2b','qwen3.5:4b','gemma4:e2b') { ollama pull $m 2>$null; "pulled $m $LASTEXITCODE" }
+          ollama list
+          python -X utf8 bench/bench.py
