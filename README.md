@@ -104,7 +104,7 @@ Edit `config.json` in Notepad:
 - The AI brain (Ollama) runs on your own PC: free, private, works offline. Answers can be
   wrong sometimes, and it's slower on older PCs.
 - **Speed test** (on the left) shows how fast the AI brain is on your PC and copies the result.
-  `use model <name>` downloads and switches to another Ollama model, for example `use model qwen3.5:4b`.
+  `use model <name>` downloads and switches to another Ollama model, for example `use model gemma4:e2b`.
 - With Reads aloud on, VEXOR starts talking after the first sentence instead of waiting for the whole answer.
 - Voice *listening* uses Google's free speech service, so it needs internet.
   Voice *speaking* works offline.

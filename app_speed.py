@@ -73,7 +73,7 @@ class SpeedMixin:
         self._run_answer(stream, footer)
 
     def _use_model(self, model):
-        """ "use model qwen3.5:4b": download it if needed, then switch. Goes back if that doesn't work."""
+        """ "use model gemma4:e2b": download it if needed, then switch. Goes back if that doesn't work."""
         old = self.brain.model
         self.busy = True
         self._set_brain("Switching", model)
