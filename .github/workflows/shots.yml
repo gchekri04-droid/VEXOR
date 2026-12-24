@@ -1,5 +1,6 @@
 name: screenshots (temporary)
 on: { push: { branches: [claude/shots-temp] } }
+permissions: { contents: write }
 jobs:
   shots:
     runs-on: windows-latest
@@ -13,5 +14,22 @@ jobs:
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           python -X utf8 bench/demo.py shots
-      - uses: actions/upload-artifact@v4
-        with: { name: shots, path: shots }
+      - shell: bash
+        run: |
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git checkout --orphan claude/shots-out; git rm -rqf --cached .; git add -f shots; git commit -qm "pictures [skip ci]"; git push -f origin claude/shots-out
+  real:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - shell: pwsh
+        run: |
+          curl.exe -sSL -o o.zip https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip
+          Expand-Archive o.zip C:\ollama
+          Start-Process C:\ollama\ollama.exe serve -WindowStyle Hidden
+          Start-Sleep 5
+          foreach ($m in 'llama3.2','nomic-embed-text') { C:\ollama\ollama.exe pull $m 2>$null }
+          "BEGIN"; python -X utf8 bench/real.py
