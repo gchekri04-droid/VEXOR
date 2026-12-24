@@ -1,35 +1,20 @@
-name: screenshots (temporary)
+name: try block (temporary)
 on: { push: { branches: [claude/shots-temp] } }
-permissions: { contents: write }
 jobs:
-  shots:
+  try:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install pillow
-      - shell: pwsh
+      - shell: powershell
         run: |
-          Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          python -X utf8 bench/demo.py shots
-      - shell: bash
-        run: |
-          git config user.name bot; git config user.email bot@users.noreply.github.com
-          git checkout --orphan claude/shots-out; git rm -rqf --cached .; git add -f shots; git commit -qm "pictures [skip ci]"; git push -f origin claude/shots-out
-  real:
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - shell: pwsh
-        run: |
-          curl.exe -sSL -o o.zip https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip
-          Expand-Archive o.zip C:\ollama
-          Start-Process C:\ollama\ollama.exe serve -WindowStyle Hidden
-          Start-Sleep 5
-          foreach ($m in 'llama3.2','nomic-embed-text') { C:\ollama\ollama.exe pull $m 2>$null }
-          "BEGIN"; python -X utf8 bench/real.py
+          $o = "$HOME\Documents\VEXOR\VEXOR-main"; New-Item $o -ItemType Directory -Force | Out-Null
+          Copy-Item Start-VEXOR.bat $o; python -m venv "$o\.venv"
+          '{"assistant_name":"VEXOR","your_name":"Sam","model":"llama3.2","speak_replies":true,"voice_rate":185,"keep_alive":"30m"}' | Set-Content "$o\config.json" -Encoding ascii
+          '{"notes":[{"text":"hello","saved":"2026-12-24"}]}' | Set-Content "$o\memory.json" -Encoding ascii
+          & .\bench\try.ps1
+          Start-Sleep 12
+          Get-Process pythonw | Select-Object Id, MainWindowTitle
+          Get-Content "$HOME\VEXOR-new\memory.json"; Get-Content "$HOME\VEXOR-new\vexor.log"
