@@ -24,6 +24,7 @@ DEFAULT_CONFIG = {
     "your_name": "",
     "model": "llama3.2",
     "speak_replies": True,
+    "shift": "night",
     "voice_rate": 185,
     "keep_alive": "30m",
     "context_size": 4096,

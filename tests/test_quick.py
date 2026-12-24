@@ -12,7 +12,7 @@ import quick  # noqa: E402
 @pytest.mark.parametrize("ask, answer", [
     ("17 * 23", "391"), ("what is 17 x 23?", "391"), ("15% of 80", "12"), ("what's 2 plus 2", "4"),
     ("1,200 / 7", "171.4286"), ("(3 + 4) * 2", "14"), ("2^10", "1,024"), ("5 / 0", "You can't divide by zero."),
-    ("6 bar in psi", "6 bar = 87.0226 psi"), ("convert 80 C to F", "80 °C = 176 °F"),
+    ("6 bar in psi", "6 bar = 87.02 psi"), ("convert 80 C to F", "80 °C = 176 °F"),
     ("what is 100 degrees fahrenheit in celsius", "100 °F = 37.78 °C"), ("how many mm in an inch", "1 in = 25.4 mm"),
     ("10 hp to kw", "10 hp = 7.457 kW"), ("5 bar in kg", "I can't turn bar into kg: one is pressure, the other is weight."),
 ])

@@ -25,6 +25,10 @@ def _tokens(text):
     return len(text) // 4 + 4  # rough: about 4 letters per token in English
 
 
+class NoAnswer(Exception):
+    """There is nothing to ask the model. The message is shown instead of an answer."""
+
+
 class Brain:
     def __init__(self, model, system_prompt, url=OLLAMA_URL, keep_alive=KEEP_ALIVE, context=CONTEXT):
         self.model = model
@@ -51,9 +55,17 @@ class Brain:
             r.read()
         return time.monotonic() - start
 
+    def start(self):
+        """Call before a new question: forgets an earlier stop()."""
+        self._stop.clear()
+
     def stop(self):
         """Stop the answer that is being written. What was written so far is kept."""
         self._stop.set()
+
+    @property
+    def stopped(self):
+        return self._stop.is_set()
 
     def _is_thinking_model(self):
         """Models such as qwen3.5 think silently before they answer, which is slow. VEXOR turns that off."""
@@ -168,7 +180,8 @@ class Brain:
         return body
 
     def _stream(self, messages):
-        self._stop.clear()
+        if self._stop.is_set():
+            return
         with self._post("/api/chat", self._body(messages)) as r:
             for line in r:
                 if self._stop.is_set():

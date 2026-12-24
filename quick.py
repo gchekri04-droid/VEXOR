@@ -100,6 +100,11 @@ CONVERT = re.compile(r"^(?:convert\s+|what(?:'s| is)\s+|whats\s+)?(-?[\d,]*\.?\d
 HOW_MANY = re.compile(r"^how many\s+" + _U + r"\s+(?:are\s+)?(?:in|is)\s+(?:an?\s+)?(-?[\d,]*\.?\d+)?\s*" + _U + "$", re.I)
 
 
+def _tidy(x):
+    """Two decimals are enough for bigger numbers; small ones keep 5 digits."""
+    return round(x, 2) if abs(x) >= 10 else float(f"{x:.5g}")
+
+
 def convert(text):
     t = text.strip().rstrip("?. ")
     m = CONVERT.match(t)
@@ -119,7 +124,7 @@ def convert(text):
     (ka, fa, la), (kb, fb, lb) = UNITS[a], UNITS[b]
     if ka != kb:
         return f"I can't turn {la} into {lb}: one is {ka}, the other is {kb}."
-    return f"{number(value)} {la} = {number(float(f'{value * fa / fb:.6g}'))} {lb}"
+    return f"{number(value)} {la} = {number(_tidy(value * fa / fb))} {lb}"
 
 
 def handle(text):
