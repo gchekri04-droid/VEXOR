@@ -1,0 +1,17 @@
+name: screenshots (temporary)
+on: { push: { branches: [claude/shots-temp] } }
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pillow
+      - shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          python -X utf8 bench/demo.py shots
+      - uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots }
