@@ -7,7 +7,7 @@ jobs:
     permissions: { contents: write }
     strategy:
       fail-fast: false
-      matrix: { what: ["edge llama3.2"] }
+      matrix: { what: ["edge llama3.2", "block llama3.2"] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -27,9 +27,9 @@ jobs:
           C:\ollama\ollama.exe pull $m 2>$null; C:\ollama\ollama.exe list
           "BEGIN"
           pip install -q pillow pypdf 2>$null
-          python -X utf8 bench/edge.py
+          if ($w[0] -eq "edge") { python -X utf8 bench/edge.py } else { ./bench/block.ps1 }
       - shell: bash
-        if: always()
+        if: always() && startsWith(matrix.what, 'edge')
         run: |
           mkdir out && cp shots/*.png out/ && cd out && git init -q -b claude/shots-out && git add . && git -c user.name=t -c user.email=t@example.com commit -qm "pictures"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" claude/shots-out
