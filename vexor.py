@@ -365,7 +365,8 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
                 self._ui(self._end_answer, text, foot)
                 if self.brain.last_first_words is not None:
                     self._ui(self._timed_answer, self.brain.last_first_words, self.brain.last_speed)
-                    log.info("answer of %d letters, first words after %.1f s", len(text), self.brain.last_first_words)
+                    log.info("answer of %d letters, first words after %.1f s (%s)", len(text),
+                             self.brain.last_first_words, self.brain.last_wait)
             except NoAnswer as e:
                 self._ui(self._end_answer, str(e))
             except Exception as e:

@@ -49,9 +49,9 @@ def test_warm_up_loads_the_model_and_the_instructions():
     secs = b.warm_up()
     "".join(b.chat_stream("What is OPC UA?"))
     srv.shutdown()
-    warm, chat = chats()
+    warm, _, chat = chats()
     assert warm["messages"][0] == chat["messages"][0] == {"role": "system", "content": "sys"}
-    assert warm["keep_alive"] == "30m" and warm["options"]["num_predict"] == 1
+    assert warm["keep_alive"] == "30m" and warm["options"]["num_predict"] == 4
     assert warm["options"]["num_ctx"] == chat["options"]["num_ctx"]  # a different size would load the model twice
     assert secs >= 0.2
 

@@ -112,6 +112,13 @@ def test_tool_list(app):
     assert app.palette is None and app.th.shift == "day"
 
 
+def test_speed_verdict():
+    from app_speed import verdict
+    assert verdict(0.2, 100).startswith("Very fast") and "though" not in verdict(0.2, 100)
+    assert verdict(4.3, 100).startswith("Very fast") and "though" in verdict(4.3, 100)
+    assert verdict(1, 20).startswith("Fast") and verdict(1, 7).startswith("Fine") and verdict(1, 2).startswith("Slow")
+
+
 def test_richtext_keeps_every_word():
     text = "# Title\n- one **two**\n`three`\n```py\nx = 1\n```\n2 * 3 * 4"
     assert "".join(t for t, _ in richtext.pieces(text)) == "Title\n•  one two\nthree\nx = 1\n2 * 3 * 4"

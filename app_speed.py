@@ -3,6 +3,8 @@ import logging
 import os
 import platform
 import re
+import shutil
+import subprocess
 import threading
 
 import commands
@@ -41,11 +43,29 @@ def memory_gb():
 
 def verdict(first_words, speed):
     """What the numbers mean. People read about 4 to 5 words a second, roughly 6 tokens."""
-    if speed >= 15 and first_words <= 2:
-        return "Fast: it writes quicker than you can read."
-    if speed >= 6:
-        return "Fine: it writes at about reading speed."
-    return "Slow: it writes slower than you read. A smaller model would help."
+    if speed >= 40:
+        text = "Very fast: there is room for a smarter model."
+    elif speed >= 12:
+        text = "Fast: it writes quicker than you can read."
+    elif speed >= 5:
+        text = "Fine: it writes at about reading speed."
+    else:
+        text = "Slow: it writes slower than you read. A smaller model would help."
+    return text + (" The first words take long to come, though." if first_words > 3 else "")
+
+
+def graphics_card():
+    """Name and memory of an NVIDIA graphics card, or None. Other makes have no simple way to ask."""
+    tool = shutil.which("nvidia-smi")
+    if not tool:
+        return None
+    try:
+        r = subprocess.run([tool, "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"], timeout=10,
+                           capture_output=True, text=True, creationflags=0x08000000 if commands.IS_WINDOWS else 0)
+        name, mb = r.stdout.strip().splitlines()[0].rsplit(",", 1)
+        return f"{name.strip()}, {float(mb) / 1024:.0f} GB"
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return None
 
 
 class SpeedMixin:
@@ -64,16 +84,19 @@ class SpeedMixin:
             lines = ["", "SPEED TEST", verdict(first, speed), f"Model: {self.brain.model}",
                      f"First words after {first:.1f} s, then {speed:.0f} tokens a second",
                      f"Processor: {processor()}, {os.cpu_count()} threads"]
+            card = graphics_card()
+            if card:
+                lines.append(f"Graphics card: {card}")
             if ram:
                 lines.append(f"Memory: {ram:.0f} GB")
             if run:
                 lines.append(f"Model uses {run['size'] / 1e9:.1f} GB, {run['gpu']:.0%} of it on the graphics card")
             self._ui(self._copy, "\n".join(lines[1:]))
-            return "\n".join(lines + ["Copied, ready to paste."])
+            return "\n".join(lines + ["Copied."])
         self._run_answer(stream, footer)
 
     def _use_model(self, model):
-        """ "use model gemma4:e2b": download it if needed, then switch. Goes back if that doesn't work."""
+        """ "use model gemma4:e4b": download it if needed, then switch. Goes back if that doesn't work."""
         old = self.brain.model
         self.busy = True
         self._set_brain("Switching", model)

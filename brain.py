@@ -39,6 +39,7 @@ class Brain:
         self.history = []
         self.last_first_words = None  # seconds until the first words of the last answer
         self.last_speed = None  # tokens per second of the last answer
+        self.last_wait = ""  # what Ollama spent the wait on, for the log
         self._thinks = {}  # model name -> True if it is a "thinking" model
         self._stop = threading.Event()
 
@@ -48,11 +49,14 @@ class Brain:
 
         Returns the seconds it took."""
         start = time.monotonic()
-        body = self._body([{"role": "system", "content": self.system_prompt}, {"role": "user", "content": "Hi"}])
-        body["stream"] = False
-        body["options"]["num_predict"] = 1
-        with self._post("/api/chat", body) as r:
-            r.read()
+        # Two short questions that each write a few words: a graphics card also has first-time work to do for reading
+        # on from text it already knows and for writing, not only for loading.
+        for question in ("Hi", "Say hello in a few words."):
+            body = self._body([{"role": "system", "content": self.system_prompt}, {"role": "user", "content": question}])
+            body["stream"] = False
+            body["options"]["num_predict"] = 4
+            with self._post("/api/chat", body) as r:
+                r.read()
         return time.monotonic() - start
 
     def start(self):
@@ -196,6 +200,9 @@ class Brain:
                 if piece:
                     yield piece
                 if chunk.get("done"):
+                    self.last_wait = (f"loading {chunk.get('load_duration', 0) / 1e9:.1f} s, reading "
+                                      f"{chunk.get('prompt_eval_count', 0)} tokens "
+                                      f"{chunk.get('prompt_eval_duration', 0) / 1e9:.1f} s")
                     if chunk.get("eval_duration"):
                         self.last_speed = chunk.get("eval_count", 0) / (chunk["eval_duration"] / 1e9)
                     break
