@@ -8,6 +8,7 @@ u.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintyp
 for f in (u.IsIconic, u.IsWindowVisible): f.argtypes = [wintypes.HWND]
 u.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 json.dump({"your_name": "Sam", "speak_replies": True}, open(APP + "/config.json", "w"))
+import re
 win = lambda: u.FindWindowW("Chrome_WidgetWin_1", "VEXOR")
 box = lambda: u.FindWindowW("#32770", "VEXOR")
 def until(f, s, what):
@@ -41,17 +42,13 @@ w = Watch(); time.sleep(3); shot("w1-start")
 st = lambda: {k: v for _, e in w.got for k, v in e.get("state", {}).items()}
 until(lambda: st().get("brain", [""])[0] == "Ready", 90, "brain ready"); print(st().get("brain"))
 print(subprocess.run(["powershell","-c","(Get-CimInstance Win32_Process -Filter \"name='msedge.exe'\").CommandLine | Where-Object { $_ -match 'app=' -and $_ -notmatch 'type=' } | ForEach-Object { $_ -replace 'k=\\S+','k=…' }"],capture_output=True,text=True).stdout)
-# sleep: the page's line drops while the window stays
-r = info(); import re
-w.stop(); time.sleep(1)
-eps = subprocess.run(["powershell","-c","Get-NetTCPConnection -RemotePort %d -State Established -EA 0 | Select -Expand OwningProcess -Unique" % r["port"]],capture_output=True,text=True).stdout.split(); print("page process", eps)
-nt = ctypes.WinDLL("ntdll"); k = ctypes.WinDLL("kernel32"); k.OpenProcess.restype = wintypes.HANDLE
-hs = [k.OpenProcess(0x1F0FFF, False, int(e)) for e in eps]
-for h in hs: nt.NtSuspendProcess(wintypes.HANDLE(h))
-time.sleep(15); print("alive while page frozen", p.poll() is None)
-for h in hs: nt.NtTerminateProcess(wintypes.HANDLE(h), 1)
-time.sleep(12); print("alive after the line broke", p.poll() is None, "window", bool(win())); shot("w2-after")
-w = Watch(); time.sleep(1)
+def ask(q, name):
+    t = time.time(); post(do="ask", text=q); time.sleep(.6); shot(name + "-thinking")
+    until(lambda: w.of("end", t), 90, "answer"); n = [x[0] for x in w.of("live", t)]; e = w.of("end", t)[-1]
+    words = "".join(b[0] for b in e[1]["message"]["bits"]); print(f"first words {n[0]-t:.1f} s, done {e[0]-t:.1f} s, {len(words)} letters:", repr(words)); time.sleep(1.5); shot(name)
+ask("What is a PLC scan cycle?", "a1"); ask("How do I start learning Python?", "a2")
+post(do="ask", text="breathe"); time.sleep(4.2); shot("b1"); print("breathing", st().get("busy")); time.sleep(3); shot("b2"); post(do="stop"); time.sleep(1.5); print("stopped", not st().get("busy")); shot("b3")
+post(do="ask", text="help"); time.sleep(1.5); shot("h1")
 t = time.time(); p2 = launch(); until(lambda: p2.poll() is not None, 15, "second start hands over"); print("code", p2.returncode)
 u.ShowWindow(win(), 6); time.sleep(1); print("minimised", bool(u.IsIconic(win())))
 post(do="ask", text="timer 5 seconds"); until(lambda: w.of("ring"), 20, "reminder rings"); time.sleep(1.5); print("up again", not u.IsIconic(win())); shot("w4-ring")
