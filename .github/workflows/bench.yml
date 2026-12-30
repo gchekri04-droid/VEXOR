@@ -3,10 +3,11 @@ on: { push: { branches: [claude/bench-temp] } }
 jobs:
   bench:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
+    permissions: { contents: write }
     strategy:
       fail-fast: false
-      matrix: { what: ["quality llama3.2", "quality gemma4:e4b", "quality qwen3.5:9b", "switch"] }
+      matrix: { what: ["edge llama3.2"] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -25,4 +26,10 @@ jobs:
           $m = if ($w[0] -eq "switch") { "llama3.2" } else { $w[1] }
           C:\ollama\ollama.exe pull $m 2>$null; C:\ollama\ollama.exe list
           "BEGIN"
-          if ($w[0] -eq "switch") { python -X utf8 bench/switch.py } else { python -X utf8 bench/quality.py $m }
+          pip install -q pillow pypdf 2>$null
+          python -X utf8 bench/edge.py
+      - shell: bash
+        if: always()
+        run: |
+          mkdir out && cp shots/*.png out/ && cd out && git init -q -b claude/shots-out && git add . && git -c user.name=t -c user.email=t@example.com commit -qm "pictures"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" claude/shots-out
