@@ -2,7 +2,7 @@
 
 "start with windows"  -> puts a small VEXOR.vbs in your Startup folder that runs Start-VEXOR.bat
                          (or VEXOR.exe in the installed app)
-                         hidden, with --minimized (VEXOR opens in the taskbar, quietly).
+                         hidden, with --minimized (VEXOR runs in the background, without a window).
 "don't start with windows" -> removes that file.
 
 Nothing is installed and no settings outside your own Startup folder are touched.
@@ -52,7 +52,7 @@ def enable(vexor_dir, exe=None):
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8", newline="") as f:  # keep the \r\n exactly as written
         f.write(script_for(vexor_dir, exe))
-    return ("Done. VEXOR will open quietly in the taskbar when you sign in to Windows, so reminders can ring. "
+    return ("Done. VEXOR will start quietly in the background when you sign in to Windows, so reminders can ring. Open it from your desktop as usual. "
             "Say \"don't start with windows\" to undo.")
 
 

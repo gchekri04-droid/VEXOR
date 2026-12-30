@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VEXOR</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/look.css">
+</head>
+<body>
+<canvas id="space" aria-hidden="true"></canvas>
+<header>
+  <h1 id="name">VEXOR</h1>
+  <p id="mini" role="status"></p>
+  <nav aria-label="Tools">
+    <button data-tool="New chat">New chat</button>
+    <button data-tool="Reminders">Reminders</button>
+    <button data-tool="Memory">Memory</button>
+    <button data-tool="Open docs folder">Docs folder</button>
+    <button data-tool="Speed test">Speed test</button>
+    <button id="all" title="Ctrl+K">All tools</button>
+  </nav>
+</header>
+
+<main>
+  <section id="log" role="log" aria-label="Conversation" tabindex="0"></section>
+  <section id="start" hidden>
+    <h2 id="hello"></h2>
+    <p id="brief"></p>
+    <form id="who" hidden>
+      <label for="myname">What should I call you?</label>
+      <div class="bar"><input id="myname" maxlength="40" autocomplete="off"><button class="go">OK</button></div>
+    </form>
+    <ul id="ideas">
+      <li><button data-ask="Explain a PLC scan cycle in simple words">Explain a PLC scan cycle in simple words</button></li>
+      <li><button data-ask="6 bar in psi">6 bar in psi</button></li>
+      <li><button data-put="remind me in 20 minutes to ">Remind me in 20 minutes to …</button></li>
+      <li><button data-tool="Ask my docs">Ask my own documents</button></li>
+    </ul>
+    <p class="small">Chats, notes and files stay on this PC. Only Talk uses the internet, to turn your voice into text.</p>
+  </section>
+  <form id="ask" class="bar">
+    <textarea id="box" rows="1" aria-label="Your message" autocomplete="off"></textarea>
+    <button type="button" id="talk" title="Ctrl+Space">Talk</button>
+    <button class="go" id="go">Ask</button>
+  </form>
+  <div id="under">
+    <div role="group" aria-label="Where answers come from">
+      <button data-tool="Chat" id="m-chat">Chat</button>
+      <button data-tool="Ask my docs" id="m-docs">Ask my docs</button>
+    </div>
+    <span id="status" role="status"></span>
+    <button data-tool="Read replies aloud" id="aloud"></button>
+  </div>
+</main>
+
+<aside aria-label="Status">
+  <button class="fact" id="f-brain" data-tool="Check my brain"><span>AI brain</span><b></b><small></small></button>
+  <button class="fact" id="f-first" data-tool="Speed test"><span>First words after</span><b></b><small></small></button>
+  <button class="fact" id="f-next" data-tool="Reminders"><span>Next reminder</span><b></b><small></small></button>
+  <button class="fact" id="f-know" data-tool="Memory"><span>What I can use</span><b></b><small></small></button>
+</aside>
+
+<dialog id="tools" aria-label="All tools">
+  <p id="tools-title"></p>
+  <input id="find" aria-label="Find a tool" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="found">
+  <ul id="found" role="listbox"></ul>
+</dialog>
+<p id="gone" hidden>VEXOR has closed. Open it again from your desktop.</p>
+<script src="/orbit.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

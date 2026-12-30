@@ -51,10 +51,8 @@ class DocsMixin:
         if self.busy or on == self.docs_mode:
             return
         self.docs_mode = on
-        self._show_mode()
         if on:
             self._refresh_docs(announce=True)
-        self.entry.focus_set()
 
     def _read_docs(self):
         """Index new or changed files. Runs in a worker thread. Returns the number of files and passages."""
@@ -67,7 +65,6 @@ class DocsMixin:
     def _refresh_docs(self, announce=False):
         self.busy = True
         self._set_status("Reading your files")
-        self.work_line.run(True)
 
         def work():
             try:
@@ -77,7 +74,7 @@ class DocsMixin:
                 elif announce:
                     how = "" if self.docs.mode == "meaning" else \
                         " I'm searching by keywords until the search model has finished downloading."
-                    self._ui(self._say, f"I've read {n_files} file{'s' if n_files != 1 else ''} ({n_chunks} passages). "
+                    self._ui(self._say, f"I've read {n_files} file{'s' if n_files != 1 else ''} ({n_chunks} passage{'s' if n_chunks != 1 else ''}). "
                                         f"Ask me anything about them.{how}", None, False)
             except Exception as e:
                 log.exception("docs refresh failed")
@@ -88,8 +85,6 @@ class DocsMixin:
         def done():
             self.busy = False
             self._set_status("")
-            self.work_line.run(False)
-            self._show_numbers()
         threading.Thread(target=work, daemon=True).start()
 
     def _ask_docs(self, question):

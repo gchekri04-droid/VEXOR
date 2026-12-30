@@ -8,3 +8,5 @@ reminders.json
 build/
 dist/
 *.spec
+running.json
+VEXOR-window/
