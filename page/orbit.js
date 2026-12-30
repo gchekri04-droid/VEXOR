@@ -156,7 +156,11 @@ const orbit = (() => {
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); setTimeout(() => location.reload(), 1500); });
   place();
   return {
-    set(o) { Object.assign(want, o); wake(); },
+    set(o) {
+      const before = JSON.stringify(want);
+      Object.assign(want, o, heavy ? {think: 0, listen: false} : {}); // no drawing while the brain works
+      if (JSON.stringify(want) !== before) wake();
+    },
     word() { if (!asleep()) { glow = Math.min(1, glow + .16); wake(); } },
     ring() { alarm = 1; wake(); },
   };

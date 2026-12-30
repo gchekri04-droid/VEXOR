@@ -10,7 +10,7 @@ import richtext
 
 SLOW = 3.0  # seconds to the first words; slower answers show in amber
 KEEP = 300  # messages kept on screen
-LIVE_EVERY = 40  # milliseconds between updates while an answer is being written
+LIVE_EVERY = 60  # milliseconds between updates while an answer is being written
 
 
 def _clock():
