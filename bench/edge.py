@@ -40,13 +40,18 @@ p = launch(); until(info, 20, "server up"); until(win, 30, "Edge window");
 w = Watch(); time.sleep(3); shot("w1-start")
 st = lambda: {k: v for _, e in w.got for k, v in e.get("state", {}).items()}
 until(lambda: st().get("brain", [""])[0] == "Ready", 90, "brain ready"); print(st().get("brain"))
-for q in ("What does a PLC do? One sentence.", "Explain a PLC scan cycle in simple words"):
-    t = time.time(); post(do="ask", text=q); until(lambda: w.of("live", t), 60, "first words on screen"); 
-    if "scan" in q: time.sleep(1); shot("w2-writing")
-    until(lambda: w.of("end", t), 90, "answer finished")
-    print(w.of("end", t)[0][1]["message"]["bits"][:2]); time.sleep(.5)
-print(st().get("first"), st().get("speed")); time.sleep(1); shot("w3-done")
-print("cpu while idle:"); subprocess.run(["powershell", "-c", "$a=(Get-Process msedge | Measure-Object CPU -Sum).Sum; sleep 4; $b=(Get-Process msedge | Measure-Object CPU -Sum).Sum; '{0:n2} processor seconds a second' -f (($b-$a)/4); '{0:n0} MB in Edge' -f ((Get-Process msedge | Measure-Object WorkingSet64 -Sum).Sum/1MB)"])
+print(subprocess.run(["powershell","-c","(Get-CimInstance Win32_Process -Filter \"name='msedge.exe'\").CommandLine | Where-Object { $_ -match 'app=' -and $_ -notmatch 'type=' } | ForEach-Object { $_ -replace 'k=\\S+','k=…' }"],capture_output=True,text=True).stdout)
+# sleep: the page's line drops while the window stays
+r = info(); import re
+w.stop(); time.sleep(1)
+eps = subprocess.run(["powershell","-c","Get-NetTCPConnection -RemotePort %d -State Established -EA 0 | Select -Expand OwningProcess -Unique" % r["port"]],capture_output=True,text=True).stdout.split(); print("page process", eps)
+nt = ctypes.WinDLL("ntdll"); k = ctypes.WinDLL("kernel32"); k.OpenProcess.restype = wintypes.HANDLE
+hs = [k.OpenProcess(0x1F0FFF, False, int(e)) for e in eps]
+for h in hs: nt.NtSuspendProcess(wintypes.HANDLE(h))
+time.sleep(15); print("alive while page frozen", p.poll() is None)
+for h in hs: nt.NtTerminateProcess(wintypes.HANDLE(h), 1)
+time.sleep(12); print("alive after the line broke", p.poll() is None, "window", bool(win())); shot("w2-after")
+w = Watch(); time.sleep(1)
 t = time.time(); p2 = launch(); until(lambda: p2.poll() is not None, 15, "second start hands over"); print("code", p2.returncode)
 u.ShowWindow(win(), 6); time.sleep(1); print("minimised", bool(u.IsIconic(win())))
 post(do="ask", text="timer 5 seconds"); until(lambda: w.of("ring"), 20, "reminder rings"); time.sleep(1.5); print("up again", not u.IsIconic(win())); shot("w4-ring")
