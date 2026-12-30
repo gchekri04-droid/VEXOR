@@ -13,3 +13,4 @@ for q in Q:
     print(f"\n## {q}  [{first:.1f} s, {time.time()-t:.1f} s, first line {n} words]\n{a.strip()}")
 print("short first lines", short, "of", len(Q))
 # short
+# again
