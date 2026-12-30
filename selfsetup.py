@@ -61,13 +61,25 @@ def has_model(url, model, opener=urllib.request.urlopen):
     return any(n == model or n.startswith(model + ":") for n in names)
 
 
-def pull_model(url, model, opener=urllib.request.urlopen):
-    """Download a model through Ollama's API (can take a few minutes). Returns True on success."""
-    body = json.dumps({"model": model, "stream": False}).encode()
+def pull_model(url, model, progress=None, opener=urllib.request.urlopen):
+    """Download a model through Ollama's API (can take a few minutes). Returns True on success.
+
+    progress(done, total) is called with bytes of the biggest part, at most about once per percent."""
+    body = json.dumps({"model": model, "stream": True}).encode()
     req = urllib.request.Request(url.rstrip("/") + "/api/pull", data=body,
                                  headers={"Content-Type": "application/json"})
+    status, shown = None, None
     try:
         with opener(req, timeout=1800) as r:
-            return json.load(r).get("status") == "success"
+            for line in r:
+                if not line.strip():
+                    continue
+                step = json.loads(line)
+                status = step.get("status")
+                done, total = step.get("completed", 0), step.get("total", 0)
+                if progress and total > 50_000_000 and (percent := int(done * 100 / total)) != shown:
+                    shown = percent
+                    progress(done, total)
+        return status == "success"
     except (urllib.error.URLError, OSError, ValueError):
         return False

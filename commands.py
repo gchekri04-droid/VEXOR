@@ -4,6 +4,7 @@ handle(text) returns a reply string if the text was a command, otherwise None
 (then the question goes to the AI brain instead).
 """
 import datetime
+import difflib
 import os
 import re
 import shutil
@@ -11,6 +12,8 @@ import subprocess
 import sys
 import urllib.parse
 import webbrowser
+
+import quick
 
 IS_WINDOWS = sys.platform.startswith("win")
 HOME = os.path.expanduser("~")
@@ -57,15 +60,17 @@ SITES = {
     "public apis": "https://github.com/public-apis/public-apis",
 }
 
-LEARN = """Your learning path (say "open <name>"):
-1. first contributions — make your first real GitHub contribution (start here!)
-2. roadmap — pick a path: web, AI, backend...
-3. web dev course / ai course — free Microsoft courses
-4. projects — learn by building real projects
-5. build your own x — build your own git, chatbot, game...
-6. free books — free programming books
-7. public apis — free APIs for your own apps
-Want a step-by-step guide? Ask me: "guide me through first contributions"."""
+LEARN = """Start with your first contribution.
+Type open and one of these names:
+- **first contributions**: your first real change on GitHub
+- **roadmap**: pick a path, such as web or AI
+- **web dev course** or **ai course**: free Microsoft courses
+- **projects**: learn by building
+- **build your own x**: make your own chatbot, game or git
+- **free books**: programming books
+- **public apis**: free data for your apps
+
+Want help with a step? Ask: guide me through first contributions."""
 
 FOLDERS = {
     "downloads": os.path.join(HOME, "Downloads"),
@@ -78,34 +83,32 @@ FOLDERS = {
     "repos": os.path.join(HOME, "Documents", "GitHub"),
 }
 
-GIT_TIPS = """Git basics (GitHub Desktop button in brackets):
-• Clone = download a repo to your PC  [File → Clone repository]
-• Commit = save a snapshot of your changes  [type a summary → Commit to <branch>]
-• Push = upload your commits to GitHub  [Push origin]
-• Pull / Fetch = get the latest from GitHub  [Fetch origin → Pull origin]
-• Branch = a safe copy to try changes  [Branch → New branch]
-• Pull request = ask to merge your branch  [Branch → Create pull request]
-Tip: say "commit message" and I'll write one from your changes."""
+GIT_TIPS = """Git saves every version of your work.
+In GitHub Desktop:
+- **Clone** downloads a project: File, Clone repository
+- **Commit** saves your changes: type a summary, press Commit
+- **Push** uploads them: Push origin
+- **Pull** gets the newest version: Fetch origin, then Pull origin
+- **Branch** is a safe copy to try things: Branch, New branch
+- **Pull request** asks to add your branch: Branch, Create pull request
 
-HELP = """Things I can do instantly:
-• "open notepad / calculator / vs code / github desktop / chrome"
-• "open github / youtube / gmail" (websites) or "go to example.com"
-• "open downloads / documents / desktop folder"
-• "search for <anything>"  •  "youtube <anything>"
-• "what time is it" / "what's the date"
-• "git help"  •  "commit message" (writes one from your repo changes)
-• "learn" (best GitHub repos & learning path)
-• "lock my pc"  •  "clear" (new conversation)
-• "ask my docs" (answer from your own files, with sources)  •  "docs: <question>" for one question
-• "docs folder" (where to put your files)  •  "update docs" (re-read them)
-• "remember that <note>"  •  "what do you remember"  •  "forget <number or words>"
-• "timer 10 minutes"  •  "remind me in 20 minutes to stretch" / "remind me at 3 pm to call back"
-• "reminders" (see them)  •  "cancel reminder 2"  •  "cancel all reminders"
-• "start with windows" (so reminders ring after a restart)  •  "don't start with windows"
-Anything else, just ask — my AI brain will answer."""
+Type commit message and I write one from your changes."""
+
+HELP = """Just ask me anything.
+These are instant:
+- **Sums and units**: 15% of 80, or 6 bar in psi
+- **Reminders**: remind me at 3 pm to call back, or timer 10 minutes
+- **Open**: open notepad, open github, open downloads folder
+- **Search**: search for ladder logic, or youtube ladder logic
+- **Notes**: remember that my backup runs on Friday
+- **A calm minute**: breathe
+- **Your documents**: docs: how hot can the pump get?
+
+Press Ctrl+K for the full menu."""
 
 
 def _launch(target):
+    target = re.sub(r'["&|<>^%]', "", target)  # these have a special meaning in a Windows command line
     if not IS_WINDOWS:
         return False
     try:
@@ -131,18 +134,48 @@ def _open_path(path):
     return True
 
 
+POLITE = re.compile(r"^(?:please|can you|could you|would you|will you|i want you to|i want to|i'd like to|let's|"
+                    r"just|now)\s+", re.I)
+
+
+def plain(text, assistant_name="VEXOR"):
+    """Take off what people say around a command: "hey VEXOR, can you open notepad please?" -> "open notepad"."""
+    t = text.strip().rstrip("?.! ")
+    t = re.sub(rf"^(?:(?:hey|ok|okay|hi)[,\s]+)?{re.escape(assistant_name)}\b[,\s]*", "", t, flags=re.I)
+    t = re.sub(r"[,\s]+(?:please|thanks|thank you|for me)$", "", t, flags=re.I)
+    while POLITE.match(t):
+        t = POLITE.sub("", t, count=1)
+    return t.strip()
+
+
+def closest(name):
+    """The app, site or folder this was probably meant to be ("notpad" -> "notepad"), or the name unchanged."""
+    known = [*APPS, *SITES, *FOLDERS]
+    if name in known or len(name) < 4 or "." in name:
+        return name
+    return (difflib.get_close_matches(name, known, n=1, cutoff=0.8) or [name])[0]
+
+
 def handle(text, assistant_name="VEXOR"):
-    t = text.lower().strip().rstrip("?.!")
-    t = re.sub(rf"^(hey |ok |okay )?{assistant_name.lower()}[,\s]*", "", t).strip()
+    t = plain(text, assistant_name).lower()
     if not t:
         return "Yes? I'm listening."
+
+    m = re.match(r"^open\s+(.+?)\s+and\s+(?:open\s+)?(.+)$", t)
+    if m and all(closest(re.sub(r"^(my|the)\s+|\s+(folder|app|website|site)$", "", x)) in
+                 {**APPS, **SITES, **FOLDERS} for x in m.groups()):
+        return " ".join(handle("open " + x, assistant_name) for x in m.groups())
+
+    answer = quick.handle(t)
+    if answer:
+        return answer
 
     if t in ("help", "what can you do", "commands"):
         return HELP
 
-    if re.search(r"\b(time is it|the time|current time)\b", t):
+    if re.search(r"^(what time is it|(what's |what is |tell me )?the (current )?time|current time|time)( now| right now)?$", t):
         return "It's " + datetime.datetime.now().strftime("%I:%M %p").lstrip("0") + "."
-    if re.search(r"\b(the date|today's date|what day)\b", t):
+    if re.search(r"^((what's |what is |tell me )?(the date|today's date)|what day is (it|today)|date)( today| now)?$", t):
         return "Today is " + datetime.datetime.now().strftime("%A, %d %B %Y") + "."
 
     if t in ("learn", "learning", "what should i learn", "learning path", "best repos", "best github"):
@@ -163,7 +196,7 @@ def handle(text, assistant_name="VEXOR"):
         webbrowser.open("https://www.google.com/search?q=" + urllib.parse.quote_plus(q))
         return f"Searching Google for “{q}”."
 
-    m = re.match(r"^(youtube|play|search youtube for)\s+(.+?)( on youtube)?$", t)
+    m = re.match(r"^(youtube|play|search youtube for)\s+(?!devil|a game|the role)(.+?)( on youtube)?$", t)
     if m:
         q = m.group(2)
         webbrowser.open("https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(q))
@@ -179,7 +212,7 @@ def handle(text, assistant_name="VEXOR"):
 
     m = re.match(r"^(open|launch|start|run)\s+(my\s+|the\s+)?(.+?)( folder| app| website| site)?$", t)
     if m:
-        what, kind = m.group(3).strip(), (m.group(4) or "").strip()
+        what, kind = closest(m.group(3).strip()), (m.group(4) or "").strip()
         if kind != "folder" and kind not in ("website", "site") and what in APPS:
             if _launch(APPS[what]):
                 return f"Opening {what}."
@@ -198,9 +231,11 @@ def handle(text, assistant_name="VEXOR"):
         if kind != "folder" and re.match(r"^\S+\.\S+$", what):
             webbrowser.open("https://" + what)
             return f"Opening {what}."
+        if m.group(1) in ("start", "run") or len(what.split()) > 3:
+            return None  # "start a story about pumps" is a question for the brain
         if kind != "folder" and _launch(what):
             return f"Trying to open {what}."
-        return f"I don't know how to open “{what}” yet. Say 'help' to see what I can open."
+        return f"I don't know how to open “{what}” yet. Type help to see what I can do."
 
     return None
 

@@ -53,15 +53,15 @@ class Memory:
         if not text:
             return "What should I remember?"
         if SECRET.search(text):
-            return ("I won't store that: it looks like a password, code or account number. "
-                    "Keep secrets in a password manager, not in me.")
+            return ("I won't keep that.\nIt looks like a password, code or account number. "
+                    "Those belong in a password manager.")
         if any(n["text"].lower() == text.lower() for n in self.notes):
             return "I already remember that."
         if len(self.notes) >= MAX_NOTES:
             return f"My memory is full ({MAX_NOTES} notes). Say 'what do you remember' and forget a few first."
         self.notes.append({"text": text, "saved": datetime.date.today().isoformat()})
         self._save()
-        return f"Got it. I'll remember: {text}."
+        return f"I'll remember that.\n{text}"
 
     def forget(self, what):
         what = what.strip().rstrip(".")
@@ -81,17 +81,16 @@ class Memory:
         return f"Forgotten: {gone['text']}."
 
     def clear(self):
-        n = len(self.notes)
         self.notes = []
         self._save()
-        return f"Done. I've forgotten all {n} note(s)."
+        return "All your notes are deleted."
 
     # ---------- reading ----------
     def listing(self):
         if not self.notes:
-            return "I don't have any notes yet. Say 'remember that …' to give me one."
+            return "No notes yet.\nType remember that, then anything you want me to keep."
         lines = [f"{i}. {n['text']}" for i, n in enumerate(self.notes, 1)]
-        return "Here's what I remember:\n" + "\n".join(lines) + "\nSay 'forget <number>' to remove one."
+        return "Here's what I remember.\n" + "\n".join(lines) + "\n\nTo remove one, type forget and its number."
 
     def relevant(self, question, k=TOP_K):
         """Notes worth showing the brain for this question."""
@@ -101,8 +100,18 @@ class Memory:
         ranked = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)
         return [self.notes[i]["text"] for i in ranked[:k] if scores[i] > 0]
 
-    def prompt_block(self, question):
-        notes = self.relevant(question)
+    def always_block(self):
+        """The notes when there are only a few: they never change between questions, so they sit in the
+        instructions, which the brain only has to read once."""
+        return self._block([n["text"] for n in self.notes]) if len(self.notes) <= ALL_IF_AT_MOST else ""
+
+    def question_block(self, question):
+        """With many notes, the ones that matter for this question. They go next to the question, not in the
+        instructions: changing the instructions makes the brain read the whole chat again."""
+        return self._block(self.relevant(question)) if len(self.notes) > ALL_IF_AT_MOST else ""
+
+    @staticmethod
+    def _block(notes):
         if not notes:
             return ""
         return ("\n\nThings the user asked you to remember (use them when relevant, don't recite them "
@@ -125,7 +134,7 @@ class Memory:
             if not self.notes:
                 return "There's nothing to forget."
             self._confirming = True
-            return f"That deletes all {len(self.notes)} note(s). Type '{CONFIRM_ALL}' to confirm."
+            return f"Delete all your notes?\nThere are {len(self.notes)}. Type '{CONFIRM_ALL}' to confirm."
         m = REMEMBER.match(t)
         if m:
             return self.add(m.group(1))

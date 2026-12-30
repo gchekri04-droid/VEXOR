@@ -1,35 +1,30 @@
 """Reminders & timers inside the VEXOR window: the once-a-second check, alerts and missed reminders."""
 import logging
-import tkinter as tk
-from tkinter import messagebox
+import threading
 
 import commands
 import reminders
+import window
 
 
 class RemindersMixin:
     def _tick_reminders(self):
         try:
+            self._show_numbers()
             if not self.busy:  # never interrupt an answer that is still being written
                 for it in self.reminders.due():
                     self._alert(reminders.Reminders.announce(it))
         except Exception:
             logging.exception("reminder tick failed")
-        self.root.after(1000, self._tick_reminders)
+        self.loop.after(1000, self._tick_reminders)
 
     def _alert(self, text):
-        self._write(f"{self.name}: ", "bot")
-        self._write(text + "\n\n", "alarm")
+        self._add("bot", text, "alarm")
         self._beep()
-        try:  # bring the window to the front for a moment so the reminder is seen
-            self.root.deiconify()
-            self.root.lift()
-            self.root.attributes("-topmost", True)
-            self.root.after(1500, lambda: self.root.attributes("-topmost", False))
-        except tk.TclError:
-            pass
-        if self.speak_var.get():
-            self.voice.speak(text.replace("⏰", "").strip())
+        self.window.open()  # to the front, or opened again if it was closed
+        self.window.send(t="ring")
+        if self.cfg["speak_replies"]:
+            self.voice.speak("Reminder. " + text)
 
     def _beep(self):
         if commands.IS_WINDOWS:
@@ -39,30 +34,35 @@ class RemindersMixin:
                 return
             except (ImportError, RuntimeError):
                 pass
-        self.root.bell()
 
     def _announce_missed(self):
         missed = self.reminders.missed
         self.reminders.missed = []
-        lines = [f"• {reminders.Reminders.announce(it).replace('⏰ ', '')} (was due "
+        lines = [f"- {reminders.Reminders.announce(it)} (due "
                  f"{it['due'].strftime('%a %d %b %I:%M %p').replace(' 0', ' ')})" for it in missed]
-        self._alert("⏰ While I was closed, these came due:\n" + "\n".join(lines))
+        self._alert("You missed this while I was closed.\n" + "\n".join(lines))
 
     def _on_close(self):
-        """Closing with reminders waiting: offer to keep running in the taskbar so they still ring."""
+        """The window was closed. With reminders waiting, offer to stay in the background so they still ring."""
         waiting = len(self.reminders.items)
-        if waiting:
-            nxt = self.reminders.items[0]
-            when = reminders.clock_text(nxt["due"], self.reminders.now())
-            keep = messagebox.askyesnocancel(
-                self.name,
-                f"You have {waiting} reminder{'s' if waiting != 1 else ''} waiting (next: {when}).\n\n"
-                f"Keep {self.name} running in the taskbar so {'they' if waiting != 1 else 'it'} can ring?\n\n"
-                "Yes = minimize    No = quit anyway",
-                parent=self.root)
-            if keep is None:  # Cancel: do nothing
-                return
-            if keep:
-                self.root.iconify()
-                return
-        self.root.destroy()
+        if not waiting:
+            self._quit()
+            return
+        when = reminders.clock_text(self.reminders.items[0]["due"], self.reminders.now())
+        them = "they" if waiting != 1 else "it"
+        question = (f"You have {waiting} reminder{'s' if waiting != 1 else ''} waiting (next: {when}).\n\n"
+                    f"Keep {self.name} running in the background so {them} can ring?\n\n"
+                    f"Yes: {self.name} opens again when it is time.\nNo: {self.name} closes.")
+
+        def ask():
+            keep = window.ask_yes_no(self.name, question)
+            self._ui(answered, keep)
+
+        def answered(keep):
+            if not keep and not self.window.pages:  # opened again in the meantime: stay
+                self._quit()
+        threading.Thread(target=ask, daemon=True).start()
+
+    def _quit(self):
+        self.voice.close()
+        self.loop.stop()

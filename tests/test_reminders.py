@@ -77,7 +77,7 @@ def test_due_list_cancel_and_restart(tmp_path):
     assert r.due() == []
     clock.now += datetime.timedelta(seconds=61)
     fired = r.due()
-    assert [reminders.Reminders.announce(it) for it in fired] == ["⏰ Time's up!"]
+    assert [reminders.Reminders.announce(it) for it in fired] == ["Time's up."]
     assert r.handle("cancel reminder").startswith("Which one?")  # two left
     assert r.handle("cancel reminder 2") == "Cancelled: leave."
     # closed for an hour: the stretch reminder is reported as missed on the next start

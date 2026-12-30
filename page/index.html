@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050d09">
+<title>VEXOR</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/look.css">
+</head>
+<body>
+<canvas id="space" aria-hidden="true"></canvas>
+<header>
+  <h1 id="name">VEXOR</h1>
+  <button id="brain" data-tool="Reconnect the AI" hidden></button>
+  <button id="next" data-tool="Reminders" title="Next reminder" hidden></button>
+  <button id="all" title="Ctrl+K">Menu</button>
+</header>
+
+<main id="log" role="log" aria-label="Conversation" tabindex="0">
+  <section class="turn" id="start">
+    <h2 class="big" id="hello"></h2>
+    <form id="who" hidden>
+      <label for="myname">What should I call you?</label>
+      <div class="bar"><input id="myname" maxlength="40" autocomplete="off"><button>OK</button></div>
+    </form>
+  </section>
+</main>
+
+<footer>
+  <form id="ask" class="bar">
+    <textarea id="box" rows="1" writingsuggestions="false" data-gramm="false" aria-label="Your message" autocomplete="off"></textarea>
+    <button type="button" id="talk" title="Ctrl+Space">Talk</button>
+    <button id="go" hidden>Ask</button>
+  </form>
+  <div id="under">
+    <button data-tool="Chat" id="docs" title="Back to normal chat" hidden>From my documents <b aria-hidden="true">×</b></button>
+    <span id="status" role="status"></span>
+  </div>
+</footer>
+
+<dialog id="tools" aria-label="Menu">
+  <p id="tools-title"></p>
+  <input id="find" aria-label="Find a tool" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="found">
+  <ul id="found" role="listbox"></ul>
+</dialog>
+<p id="gone" hidden>VEXOR has closed. Open it again from your desktop.</p>
+<script src="/dust.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

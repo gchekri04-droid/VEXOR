@@ -55,8 +55,8 @@ class SelfSetupTests(unittest.TestCase):
         self.assertIsNone(selfsetup.has_model("http://x", "nomic-embed-text", down))
 
     def test_pull_model(self):
-        self.assertTrue(selfsetup.pull_model("http://x", "m", lambda *a, **k: Resp(b'{"status": "success"}')))
-        self.assertFalse(selfsetup.pull_model("http://x", "m", mock.Mock(side_effect=OSError())))
+        self.assertTrue(selfsetup.pull_model("http://x", "m", opener=lambda *a, **k: Resp(b'{"status": "success"}')))
+        self.assertFalse(selfsetup.pull_model("http://x", "m", opener=mock.Mock(side_effect=OSError())))
 
 
 if __name__ == "__main__":
