@@ -12,3 +12,4 @@ for q in Q:
     s = re.split(r"(?<=[.!?])\s|\n", a.strip())[0]; n = len(s.split()); short += n <= 14
     print(f"\n## {q}  [{first:.1f} s, {time.time()-t:.1f} s, first line {n} words]\n{a.strip()}")
 print("short first lines", short, "of", len(Q))
+# short
