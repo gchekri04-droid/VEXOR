@@ -282,7 +282,7 @@ def browsers(env=os.environ, exists=os.path.isfile, which=shutil.which):
 
 def browser_command(exe, url, profile):
     args = [exe, f"--app={url}", f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
-            "--disable-extensions", "--disable-sync"]  # your browser's add-ons have no business in VEXOR
+            "--disable-extensions", "--force-dark-mode", "--disable-sync"]  # your browser's add-ons have no business in VEXOR
     if not os.path.isdir(profile):
         args.append("--window-size=1240,740")  # after the first time, Edge remembers the size you gave it
     return args
