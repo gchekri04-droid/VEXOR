@@ -10,8 +10,8 @@ import selfsetup
 from brain import NoAnswer
 
 log = logging.getLogger("vexor")
-EMPTY = ("Your docs folder is empty. Press Docs folder, drop in PDFs, Word files or notes, "
-         "then ask me anything about them.")
+EMPTY = ("Your documents folder is empty.\nOpen the menu, press Add documents and drop in PDFs, Word files or notes. "
+         "Then ask me about them.")
 
 
 class DocsMixin:
@@ -21,23 +21,23 @@ class DocsMixin:
             try:
                 need = selfsetup.missing_packages()
                 if need:
-                    self._ui(self._note, "Setting up 'Ask my docs' (one time, about a minute)…")
+                    self._ui(self._note, "Getting ready to read PDFs. This happens once and takes about a minute.")
                     ok, out = selfsetup.pip_install(need)
                     if ok:
-                        self._ui(self._note, "PDF reading is ready.")
+                        self._ui(self._note, "I can read PDFs now.")
                     else:
                         log.warning("pip install %s failed: %s", need, out)
-                        self._ui(self._note, "I couldn't install the PDF reader, so for now I can only read "
-                                             ".txt and .md files in your docs folder.", "err")
+                        self._ui(self._note, "I couldn't install the PDF reader. For now I can only read "
+                                             ".txt and .md files.", "err")
                 for _ in range(6):  # Ollama may still be starting: try for about a minute
                     have = selfsetup.has_model(self.docs.url, self.docs.embed_model)
                     if have is not None:
                         break
                     time.sleep(10)
                 if have is False:
-                    self._ui(self._note, "Downloading the search model for 'Ask my docs' in the background…")
+                    self._ui(self._note, "Downloading what I need to search your documents. You can keep working.")
                     if selfsetup.pull_model(self.docs.url, self.docs.embed_model):
-                        self._ui(self._note, "Smarter document search is ready.")
+                        self._ui(self._note, "Document search is ready.")
             except Exception:
                 log.exception("self setup failed")
         threading.Thread(target=work, daemon=True).start()
@@ -45,7 +45,7 @@ class DocsMixin:
     def _open_docs_folder(self):
         os.makedirs(self.cfg["docs_folder"], exist_ok=True)
         commands._open_path(self.cfg["docs_folder"])
-        self._say("Opened your docs folder. Put PDFs, Word files or notes in it, then ask me about them.", speak=False)
+        self._say("Your documents folder is open.\nPut PDFs, Word files or notes in it, then ask me about them.", speak=False)
 
     def _set_docs_mode(self, on):
         if self.busy or on == self.docs_mode:
@@ -68,17 +68,16 @@ class DocsMixin:
 
         def work():
             try:
-                n_files, n_chunks = self._read_docs()
+                n_files, _ = self._read_docs()
                 if announce and n_files == 0:
                     self._ui(self._say, EMPTY, None, False)
                 elif announce:
                     how = "" if self.docs.mode == "meaning" else \
-                        " I'm searching by keywords until the search model has finished downloading."
-                    self._ui(self._say, f"I've read {n_files} file{'s' if n_files != 1 else ''} ({n_chunks} passage{'s' if n_chunks != 1 else ''}). "
-                                        f"Ask me anything about them.{how}", None, False)
+                        " For now I search by keywords, until the better search has finished downloading."
+                    self._ui(self._say, f"I've read your {n_files} document{'s' if n_files != 1 else ''}.\nAsk me anything about them.{how}", None, False)
             except Exception as e:
                 log.exception("docs refresh failed")
-                self._ui(self._say, f"I couldn't read your docs folder ({e}).", "err", False)
+                self._ui(self._say, f"I couldn't read your documents.\n{e}", "err", False)
             finally:
                 self._ui(done)
 
@@ -96,6 +95,6 @@ class DocsMixin:
                 raise NoAnswer(EMPTY)
             hits.extend(self.docs.search(question))
             if not hits:
-                raise NoAnswer("I couldn't find anything about that in your documents.")
+                raise NoAnswer("I found nothing about that in your documents.")
             yield from self.brain.ask_stream(docs.build_prompt(question, hits))
         self._run_answer(stream, lambda answer: docs.sources_text(hits, answer))

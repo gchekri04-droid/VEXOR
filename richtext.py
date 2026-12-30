@@ -1,4 +1,4 @@
-"""Turns the simple formatting AI models write (**bold**, `code`, lists, ``` blocks) into pieces a Tk Text can show."""
+"""Turns the simple formatting AI models write (**bold**, `code`, lists, ``` blocks) into pieces the page can show."""
 import re
 
 INLINE = re.compile(r"(\*\*[^*\n]+\*\*|`[^`\n]+`)")

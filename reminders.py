@@ -214,13 +214,13 @@ class Reminders:
         if not self.items:
             return "No reminders or timers set."
         now = self.now()
-        lines = ["Waiting:"]
+        n = len(self.items)
+        lines = [f"Waiting: {n} reminder{'s' if n != 1 else ''}."]
         for i, it in enumerate(self.items, 1):
             left = describe_wait(max(0, (it["due"] - now).total_seconds()))
             what = it["message"] or ("timer" if it["kind"] == "timer" else "reminder")
             lines.append(f"{i}. {clock_text(it['due'], now)} ({left} left): {what}")
-        lines.append(f'Say "cancel reminder {len(self.items)}" to remove one.' if len(self.items) > 1
-                     else 'Say "cancel reminder" to remove it.')
+        lines.append(f"\nTo remove one, type cancel reminder {n}." if n > 1 else "\nTo remove it, type cancel reminder.")
         return "\n".join(lines)
 
     def cancel(self, kind, number):
@@ -229,11 +229,11 @@ class Reminders:
         if number is None:
             same = [it for it in self.items if it["kind"] == kind] or self.items
             if len(same) > 1:
-                return "Which one? " + self.listing()
+                return "Which one?\n" + self.listing()
             it = same[0]
         else:
             if not 1 <= number <= len(self.items):
-                return f"There's no number {number}. " + self.listing()
+                return f"There's no number {number}.\n" + self.listing()
             it = self.items[number - 1]
         self.items.remove(it)
         self._save()
@@ -242,9 +242,9 @@ class Reminders:
     @staticmethod
     def announce(it):
         if it["kind"] == "timer":
-            return f"⏰ Time's up{': ' + it['message'] if it['message'] else '!'}"
+            return f"Time's up{': ' + it['message'] if it['message'] else ''}."
         msg = re.sub(r"^that\s+", "", it["message"], flags=re.I)
-        return f"⏰ Reminder: {msg[:1].upper() + msg[1:] if msg else 'you asked me to remind you now.'}"
+        return f"{msg[:1].upper() + msg[1:] if msg else 'You asked me to remind you now'}."
 
     def handle(self, text):
         """Return a reply if text is a reminder/timer command, else None."""

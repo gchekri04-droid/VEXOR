@@ -44,13 +44,13 @@ def memory_gb():
 def verdict(first_words, speed):
     """What the numbers mean. People read about 4 to 5 words a second, roughly 6 tokens."""
     if speed >= 40:
-        text = "Very fast: there is room for a smarter model."
+        text = "Very fast. There is room for a smarter model."
     elif speed >= 12:
-        text = "Fast: it writes quicker than you can read."
+        text = "Fast. It writes quicker than you can read."
     elif speed >= 5:
-        text = "Fine: it writes at about reading speed."
+        text = "Fine. It writes at about reading speed."
     else:
-        text = "Slow: it writes slower than you read. A smaller model would help."
+        text = "Slow. It writes slower than you read. A smaller model would help."
     return text + (" The first words take long to come, though." if first_words > 3 else "")
 
 
@@ -81,7 +81,7 @@ class SpeedMixin:
         def footer(_answer):
             first, speed = self.brain.last_first_words or 0, self.brain.last_speed or 0
             run, ram = self.brain.running(), memory_gb()
-            lines = ["", "SPEED TEST", verdict(first, speed), f"Model: {self.brain.model}",
+            lines = [verdict(first, speed), f"Model: {self.brain.model}",
                      f"First words after {first:.1f} s, then {speed:.0f} tokens a second",
                      f"Processor: {processor()}, {os.cpu_count()} threads"]
             card = graphics_card()
@@ -91,8 +91,8 @@ class SpeedMixin:
                 lines.append(f"Memory: {ram:.0f} GB")
             if run:
                 lines.append(f"Model uses {run['size'] / 1e9:.1f} GB, {run['gpu']:.0%} of it on the graphics card")
-            self._ui(self._copy, "\n".join(lines[1:]))
-            return "\n".join(lines + ["Copied."])
+            self._ui(self._copy, "VEXOR speed test\n" + "\n".join(lines))
+            return "\n".join(lines), "Copied."
         self._run_answer(stream, footer)
 
     def _use_model(self, model):
@@ -107,7 +107,7 @@ class SpeedMixin:
                 self.brain.model = model
                 ok = self.brain.status()[0]
                 if not ok and self.brain.installed_models() is not None:
-                    self._ui(self._note, f"Downloading {model}, one time. This can take a while.")
+                    self._ui(self._note, f"Downloading {model}. This happens once and takes a while.")
                     ok = selfsetup.pull_model(self.brain.url, model, self._download_progress) and self.brain.status()[0]
                 if not ok:
                     self.brain.model = old
@@ -123,8 +123,7 @@ class SpeedMixin:
             if ok:
                 self.cfg["model"] = model
                 self._save_settings()
-                self._say(f"Now using {model}. Say \"speed test\" to see how fast it is, or \"use model {old}\" "
-                          "to go back.", speak=False)
+                self._say(f"Now using {model}.\nType speed test to see how fast it is, or use model {old} to go back.", speak=False)
             else:
-                self._say(f"I couldn't get {model}, so I'm still using {old}. Check the name on ollama.com.", "err", False)
+                self._say(f"I couldn't get {model}.\nI'm still using {old}. Check the name on ollama.com.", "err", False)
         threading.Thread(target=work, daemon=True).start()

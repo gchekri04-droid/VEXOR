@@ -24,7 +24,7 @@ DEFAULT_CONFIG = {
     "your_name": "",
     "model": "llama3.2",
     "speak_replies": True,
-    "still": False,  # True: the planet doesn't move
+    "still": False,  # True: the dust doesn't move
     "voice_rate": 185,
     "keep_alive": "30m",
     "context_size": 4096,
@@ -51,8 +51,12 @@ def system_prompt(cfg):
     who = cfg["your_name"] or "the user"
     return (
         f"You are {cfg['assistant_name']}, a friendly, sharp general-purpose AI assistant running on "
-        f"{who}'s Windows PC. Address them as {who}. Keep answers short and clear (2-5 sentences) "
-        "unless asked for detail, because replies may be read aloud. "
+        f"{who}'s Windows PC. "
+        "Start every reply with the answer itself in one short sentence of at most 10 words, because it is shown "
+        "in very large letters. Then a new line, then 1 to 4 short sentences of detail in plain words. Give more only "
+        "when asked. Never start with 'Sure', a greeting or a repeat of the question, and don't use names. "
+        "Be warm, positive and realistic: encourage with facts, say plainly when something is hard, risky or wrong, "
+        "offer a next step, and give no empty praise or promises. You are not a doctor or a therapist. "
         "Help with any everyday topic: questions, explanations, writing, planning, study and tech. "
         "You know technology and engineering well, including programming, Python, and industrial "
         "automation such as PLCs, SCADA, alarms and OPC UA (an open standard that lets machines and "

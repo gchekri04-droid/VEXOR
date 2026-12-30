@@ -1,9 +1,10 @@
-"""What VEXOR's page shows: the conversation and the numbers around the planet.
+"""What VEXOR's page shows: the conversation and the few facts around it.
 
 The page itself is in the folder "page". This part keeps everything it needs, so a page that is closed and opened
 again looks the same as before.
 """
 import datetime
+import re
 
 import reminders
 import richtext
@@ -43,18 +44,14 @@ class ScreenMixin:
                 "live": self._live_bits(), "state": self.shown, "tools": [a[:2] for a in self._actions()]}
 
     def _state(self):
-        now = datetime.datetime.now()
-        part = "morning" if 5 <= now.hour < 12 else "afternoon" if 12 <= now.hour < 18 else "evening"
-        who = self.cfg["your_name"]
-        waiting = self.reminders.items
-        s = {"name": self.name, "ask_name": not who, "hello": f"Good {part}{', ' + who if who else ''}.",
+        who, waiting = self.cfg["your_name"], self.reminders.items
+        s = {"name": self.name, "ask_name": not who, "hello": f"Ready when you are, {who}." if who else f"Hi, I'm {self.name}.",
              "brain": list(self.brain_state), "busy": self.busy, "listening": self.listening, "docs": self.docs_mode,
-             "still": self.cfg["still"], "status": self.status_text, "moons": len(waiting), "next": None}
+             "still": self.cfg["still"], "status": self.status_text, "next": None}
         if waiting:
-            it, t = waiting[0], self.reminders.now()
-            secs = max(0, (it["due"] - t).total_seconds())
-            left = reminders.describe_wait(secs if secs < 60 else secs // 60 * 60)
-            s["next"] = [reminders.clock_text(it["due"], t), it["message"] or it["kind"], f"in {left}"]
+            what = re.sub(r"^that\s+", "", waiting[0]["message"] or waiting[0]["kind"], flags=re.I)
+            at = reminders.clock_text(waiting[0]["due"], self.reminders.now())
+            s["next"] = f"{what[:1].upper()}{what[1:]}{', ' if at[:1].isalpha() else ' at '}{at}"
         return s
 
     def _show_numbers(self):

@@ -25,7 +25,7 @@ class GitMixin:
     def _commit_message(self):
         if self.busy:
             return
-        self._choose("Which repository? Pick one, or paste its folder", repositories(), self._write_commit)
+        self._choose("Which project? Pick one, or paste its folder", repositories(), self._write_commit)
 
     def _write_commit(self, repo):
         if self.busy:
@@ -38,7 +38,7 @@ class GitMixin:
 
         def copied(message):
             self._ui(self._copy, message.strip())
-            return "Copied. Paste it into GitHub Desktop's Summary and Description boxes."
+            return "Copied. Paste it into GitHub Desktop."
         self._run_answer(lambda: self.brain.ask_stream(ASK + diff), copied)
 
     def _copy(self, text):

@@ -9,6 +9,7 @@ import re
 import sys
 import threading
 
+from app_calm import CalmMixin, START, plain, reply as kind_reply
 from app_docs import DocsMixin
 from app_git import GitMixin
 from app_reminders import RemindersMixin
@@ -32,7 +33,7 @@ log = logging.getLogger("vexor")
 PROFILE = os.path.join(os.environ.get("LOCALAPPDATA") or DATA_DIR, "VEXOR-window")  # Edge's own files for this window
 
 
-class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
+class VexorApp(ScreenMixin, CalmMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
     def __init__(self, loop, minimized=False):
         self.loop = loop
         self.quiet_start = minimized  # started by Windows at sign-in: no window until you open VEXOR
@@ -42,7 +43,7 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
         self.brain = Brain(self.cfg["model"], self._instructions(), keep_alive=self.cfg["keep_alive"],
                            context=self.cfg["context_size"])
         self.voice = Voice(rate=self.cfg["voice_rate"])
-        self.busy = False
+        self.busy = self.breathing = False
         self.docs = docs.DocLibrary(self.cfg["docs_folder"], os.path.join(DATA_DIR, "docs_index.json"),
                                     keep_alive=self.cfg["keep_alive"])
         self.docs_mode = False
@@ -91,7 +92,7 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
     def _greet(self):
         if self.cfg["speak_replies"] and not self.quiet_start:
             who = self.cfg["your_name"]
-            self.voice.speak(f"Hello{', ' + who if who else ''}. {self.name} online.")
+            self.voice.speak(f"Hello{', ' + who if who else ''}. {self.name} is ready.")
 
     def _save_settings(self):
         try:
@@ -115,27 +116,18 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
         self._clear_page()
 
     def _toggle_still(self):
-        """Stop or start the moving planet."""
+        """Stop or start the moving dust."""
         self.cfg["still"] = not self.cfg["still"]
         self._save_settings()
 
-    def _brief_line(self):
-        now = datetime.datetime.now()
-        waiting = len(self.reminders.items)
-        due = (f"{waiting} reminder{'s' if waiting != 1 else ''} waiting" if waiting else "No reminders waiting")
-        return f"{now.strftime('%A')}, {now.strftime('%B')} {now.day}. {due}."
-
     def _brief(self):
-        """ "brief": the start-of-shift summary, put together without the AI brain."""
-        lines = [self._brief_line()]
-        for it in self.reminders.items[:5]:
-            lines.append(f"- {reminders.clock_text(it['due'], self.reminders.now())}: {it['message'] or it['kind']}")
+        """ "brief": today, put together without the AI brain."""
+        now, items = datetime.datetime.now(), self.reminders.items
+        lines = [f"{now.strftime('%A')}, {now.strftime('%B')} {now.day}.",
+                 f"{len(items)} reminder{'s' if len(items) != 1 else ''} waiting:" if items else "No reminders waiting."]
+        lines += [f"- {reminders.clock_text(it['due'], self.reminders.now())}: {it['message'] or it['kind']}" for it in items[:5]]
         if self.memory.notes:
-            lines.append("Your latest notes:")
-            lines += [f"- {n['text']}" for n in self.memory.notes[-3:]]
-        self.n_files = len(self.docs.list_files())
-        if self.n_files:
-            lines.append(f"{self.n_files} file{'s' if self.n_files != 1 else ''} ready for Ask my docs.")
+            lines += ["", "Your latest notes:"] + [f"- {n['text']}" for n in self.memory.notes[-3:]]
         return "\n".join(lines)
 
     def _check_brain(self):
@@ -144,7 +136,7 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
             if not ok and self.brain.installed_models() is None:  # Ollama isn't answering
                 exe = ollama_setup.find_ollama()
                 if exe is None:
-                    self._ui(self._set_brain, "Not installed", "say: install ollama", "fault")
+                    self._ui(self._set_brain, "AI not installed", "", "fault")
                     self._ui(self._say, ollama_setup.NOT_INSTALLED, "err", False)
                     return
                 self._ui(self._set_brain, "Starting", "")
@@ -152,13 +144,13 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
                 ollama_setup.wait_until_up(lambda: self.brain.installed_models() is not None, 20)
                 ok, msg = self.brain.status()
             if not ok and self.brain.installed_models() is not None:  # running, but the model is missing
-                self._ui(self._note, f"Downloading my AI brain ({self.brain.model}), one time. This can take a while. "
-                                     "Instant tools work in the meantime.")
+                self._ui(self._note, f"Downloading the AI ({self.brain.model}). This happens once and takes a while. "
+                                     "Everything in the menu works already.")
                 if selfsetup.pull_model(self.brain.url, self.brain.model, self._download_progress):
                     ok, msg = self.brain.status()
             if not ok:
                 self._ui(self._set_brain, "Offline", "press to try again", "fault")
-                self._ui(self._say, "My AI brain is offline, but instant tools still work. " + msg, "err", False)
+                self._ui(self._say, "The AI is offline.\n" + msg + " Everything else in the menu still works.", "err", False)
                 return
             self._warm_up()
         threading.Thread(target=work, daemon=True).start()
@@ -168,7 +160,7 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
 
     def _warm_up(self):
         """Load the model now, in the background, so the first question is fast. Runs in a worker thread."""
-        self._ui(self._set_brain, "Warming up", "you can already type")
+        self._ui(self._set_brain, "Getting ready", "")
         try:
             log.info("brain warmed up in %.1f s", self.brain.warm_up())
         except Exception:
@@ -187,34 +179,39 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
         """Everything in the Ctrl+K list: (name, hint, what to do)."""
         say = lambda text: (lambda: self._submit(text))  # noqa: E731
         put = lambda text: (lambda: self._put(text))  # noqa: E731
+        on = lambda x: "on now" if x else "off now"  # noqa: E731
         return [
             ("New chat", "start fresh", self._new_chat),
-            ("Ask my docs", "answers from your own files", lambda: self._set_docs_mode(True)),
-            ("Chat", "normal chat, not from your files", lambda: self._set_docs_mode(False)),
+            ("Ask my documents", "answers from your own files", lambda: self._set_docs_mode(True)),
+            ("Chat", "normal chat again", lambda: self._set_docs_mode(False)),
             ("Talk", "Ctrl+Space", self._listen),
-            ("Brief", "today, reminders and notes", say("brief")),
-            ("Timer", "for example: timer 10 minutes", put("timer ")),
-            ("Remind me", "for example: at 3 pm to call back", put("remind me ")),
-            ("Reminders", "see what is waiting", say("reminders")),
-            ("Remember a note", "kept on this PC", put("remember that ")),
-            ("Memory", "see your notes", say("what do you remember")),
-            ("Open docs folder", "add PDFs, Word files or notes", self._open_docs_folder),
-            ("Read my docs again", "after changing files", say("update docs")),
-            ("Commit message", "written from your repo changes", self._commit_message),
-            ("Git help", "the basics", say("git help")), ("Learn", "learning path", say("learn")),
-            ("Open an app, site or folder", "for example: open notepad", put("open ")),
-            ("Search the web", "opens Google", put("search for ")),
-            ("Speed test", "how fast is my brain on this PC?", self._speed_test),
-            ("Stop or start the planet", "for a calm screen", self._toggle_still),
-            ("Read replies aloud", "now on" if self.cfg["speak_replies"] else "now off", self._toggle_speak),
-            ("Start with Windows", "so reminders ring after a restart", say("start with windows")),
-            ("Lock my PC", "", say("lock my pc")), ("Check my brain", "reconnect to Ollama", self._check_brain),
-            ("Help", "everything you can say", say("help"))]
+            ("Remind me", "at 3 pm to call back", put("remind me ")),
+            ("Timer", "10 minutes", put("timer ")),
+            ("Reminders", "what is waiting", say("reminders")),
+            ("Breathe", "one calm minute", self._breathe),
+            ("My day", "date, reminders and notes", say("brief")),
+            ("Remember a note", "stays on this PC", put("remember that ")),
+            ("My notes", "what I remember", say("what do you remember")),
+            ("Open", "an app, website or folder", put("open ")),
+            ("Search the web", "with Google", put("search for ")),
+            ("Write a commit message", "from your changes", self._commit_message),
+            ("Git basics", "", say("git help")), ("Learn to code", "free courses", say("learn")),
+            ("Add documents", "opens the folder", self._open_docs_folder),
+            ("Read my documents again", "after a change", say("update docs")),
+            ("Read answers aloud", on(self.cfg["speak_replies"]), self._toggle_speak),
+            ("Moving background", on(not self.cfg["still"]), self._toggle_still),
+            ("Start with Windows", "so reminders always ring", say("start with windows")),
+            ("Speed test", "how fast I am here", self._speed_test),
+            ("Reconnect the AI", "if it is offline", self._check_brain),
+            ("Lock my PC", "", say("lock my pc")),
+            ("Help", "what I can do", say("help"))]
 
     def _stop(self):
         """Esc or the Stop button: stop writing and stop talking."""
         self.voice.hush()
-        if self.busy:
+        if self.breathing:
+            self._end_breathing()
+        elif self.busy:
             self.brain.stop()
 
     def _submit(self, text):
@@ -222,7 +219,14 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
         if not text or self.busy:
             return
         self.voice.hush()
+        if START.match(plain(text)):
+            self._breathe()
+            return
         self._add("you", text)
+        answer = kind_reply(text)
+        if answer:
+            self._say(answer)
+            return
         low = text.lower().strip(" .!?")
 
         if low in ("clear", "new chat", "reset"):
@@ -250,7 +254,7 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
             return
         reply = self.reminders.handle(text)  # before memory, so "remind me…" isn't saved as a note
         if reply is not None:
-            self._say(reply, speak=not reply.startswith(("Waiting:", "Which one?")))
+            self._say(reply, speak=not reply.startswith(("Waiting", "Which one?")))
             self._show_numbers()
             return
         reply = self.memory.handle(text)
@@ -312,6 +316,8 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
                 if speak and not self.brain.stopped:
                     self.voice.speak(sentences.rest())
                 foot = footer(text) if footer and text else ""
+                if isinstance(foot, tuple):  # it replaces the answer
+                    text, foot = foot
                 if self.brain.stopped:
                     foot = (foot + "\n" if foot else "") + "Stopped."
                 self._ui(self._end_answer, text, foot)
@@ -323,8 +329,7 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
             except Exception as e:
                 log.exception("brain request failed")
                 state = "Offline"
-                self._ui(self._end_answer, f"I couldn't reach my AI brain ({e}). Make sure the Ollama app is running, "
-                                           "then press Offline at the top.", "", "err")
+                self._ui(self._end_answer, f"I couldn't reach the AI.\nOpen the Ollama app, then press Offline at the top. ({e})", "", "err")
             finally:
                 self._ui(self._answer_done, state)
         threading.Thread(target=work, daemon=True).start()
@@ -340,7 +345,7 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
         if self.busy:
             return
         if not self.voice.can_listen:
-            self._say("Voice input isn't available: " + self.voice.listen_error, "err", False)
+            self._say("I can't hear you yet.\n" + self.voice.listen_error, "err", False)
             return
         self.busy = True
         self.voice.hush()  # so VEXOR doesn't hear itself
@@ -365,7 +370,7 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
 def selftest(path):
     """Used by the app build: check that everything VEXOR needs is inside the app, then quit."""
     import importlib
-    names = ["app_docs", "app_git", "app_reminders", "app_speed", "autostart", "brain", "commands", "docs",
+    names = ["app_calm", "app_docs", "app_git", "app_reminders", "app_speed", "autostart", "brain", "commands", "docs",
              "memory", "ollama_setup", "quick", "reminders", "richtext", "screen", "selfsetup",
              "settings", "voice", "window",
              "pyttsx3", "speech_recognition", "pypdf", "docx"]

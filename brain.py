@@ -107,7 +107,7 @@ class Brain:
         """Returns (ok, message) describing whether the brain is ready."""
         models = self.installed_models()
         if models is None:
-            return False, "Ollama is not running. Start the Ollama app, then click 'Reconnect'."
+            return False, "Open the Ollama app, then press Offline at the top."
         want = self.model if ":" in self.model else self.model + ":latest"
         if want not in models:
             return False, f"Model '{self.model}' not downloaded. Run:  ollama pull {self.model}"

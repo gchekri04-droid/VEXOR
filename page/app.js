@@ -10,69 +10,116 @@ const send = (what, text = '') => fetch('/do', {method: 'POST', headers: {'X-Vex
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
 // ---------- the conversation ----------
-const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 60;
-const toEnd = () => { log.scrollTop = log.scrollHeight; };
+// Every question and its answer is a "turn". The newest one fills the screen; scroll up for the others.
+let turn = $('#start'), answered = true;
+const toTurn = () => { log.scrollTop += turn.getBoundingClientRect().top - log.getBoundingClientRect().top; };
+const text = bits => bits.map(b => b[0]).join('');
+function newTurn(question = '', time = '') {
+  turn = make('section', 'turn'); answered = false;
+  if (question) { const q = make('p', 'q', question); q.title = time; turn.append(q); }
+  log.append(turn); toTurn();
+}
+/** The first sentence of an answer is shown large. Returns [that sentence, the rest]. */
+function split(bits) {
+  const all = text(bits);
+  if (!all.trim() || bits[0][1] === 'code' || /^\s*(•|\d+\.\s)/.test(all)) return ['', bits];
+  const end = /(?<!\b(?:e\.g|i\.e|etc|vs|approx|Dr|Mr|Mrs|Ms|No|St))[.!?]["”’)]*(?=\s|$)|\n/.exec(all), size = end ? end.index + end[0].length : all.length;
+  if (size > 160) return ['', bits];
+  let left = size; const rest = [];
+  for (const [t, look] of bits) { if (left >= t.length) left -= t.length; else { rest.push([t.slice(left), look]); left = 0; } }
+  while (rest.length && !(rest[0][0] = rest[0][0].replace(/^\s+/, ''))) rest.shift();
+  return [all.slice(0, size).trim().replace(/\s+/g, ' '), rest];
+}
 function fill(el, bits) {
-  el.replaceChildren(...bits.map(([text, look], i) => {
-    if (bits[i + 1]?.[1] === 'code') text = text.replace(/\n+$/, '');
-    if (look === 'code') return make('pre', '', text.replace(/\n$/, ''));
-    return LOOK[look] ? make(LOOK[look], '', text) : document.createTextNode(text);
+  el.replaceChildren(...bits.map(([t, look], i) => {
+    if (bits[i + 1]?.[1] === 'code') t = t.replace(/\n+$/, '');
+    if (look === 'code') return make('pre', '', t.replace(/\n$/, ''));
+    return LOOK[look] ? make(LOOK[look], '', t) : document.createTextNode(t);
   }));
 }
-function copyButton(el, text) {
-  const b = make('button', 'copy', 'Copy');
-  b.onclick = async () => { try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Could not copy'; } setTimeout(() => { b.textContent = 'Copy'; }, 1500); };
-  el.append(b);
+/** Show an answer, or what there is of it so far. The large line stays the same element, so it doesn't flicker. */
+function show(bits) {
+  if (answered) newTurn();
+  turn.classList.remove('wait'); turn.querySelector('.slow')?.remove();
+  const [line, rest] = split(bits); let big = turn.querySelector('.big'), more = turn.querySelector('.more');
+  if (!more) { more = make('div', 'more'); turn.append(more); }
+  if (line) {
+    if (!big) { big = make('h2'); more.before(big); }
+    big.className = 'big' + (line.length > 90 ? ' s' : line.length > 42 ? ' m' : '');
+    if (big.textContent !== line) { big.textContent = line; dust.gather(big); }
+  } else if (big) { big.remove(); big = null; }
+  fill(more, rest); const t = text(rest);
+  more.classList.toggle('long', t.length > 240 || /\n/.test(t.trim()) || rest.some(b => b[1] === 'code'));
+  if (!big) dust.gather(more);
 }
-function draw(m, el = make('article')) {
-  el.className = 'msg ' + (m.who === 'you' ? 'you' : m.who === 'bot' ? 'bot' : 'aside') + (m.tag === 'err' || m.tag === 'alarm' ? ' ' + m.tag : '');
-  fill(el, m.bits);
-  if (m.who === 'you') el.append(make('time', '', m.time));
-  if (m.foot) el.append(make('span', 'foot', m.foot));
-  if (m.who === 'bot' && !m.tag) copyButton(el, m.bits.map(b => b[0]).join('').trim());
-  return el;
+function finish(m) {
+  show(m.bits); answered = true;
+  if (m.tag) turn.classList.add(m.tag);
+  if (m.foot) turn.append(make('span', 'foot', m.foot));
+  if (!m.tag && m.bits.length) {
+    const b = make('button', 'copy', 'Copy'), words = text(m.bits).trim();
+    b.onclick = async () => { try { await navigator.clipboard.writeText(words); b.textContent = 'Copied'; } catch { b.textContent = 'Could not copy'; } setTimeout(() => { b.textContent = 'Copy'; }, 1500); };
+    turn.append(b);
+  }
 }
 function add(m) {
-  const follow = atEnd() || m.who === 'you';
-  if (m.who === 'you') asked.push(m.bits.map(b => b[0]).join(''));
-  log.append(draw(m)); start(); if (follow) toEnd();
+  if (m.who === 'you') { asked.push(text(m.bits)); newTurn(text(m.bits), m.time); }
+  else if (m.who === 'bot') { if (m.tag === 'alarm') newTurn('Reminder', m.time); finish(m); }
+  else {
+    const low = log.scrollHeight - log.scrollTop - log.clientHeight < 60, a = make('p', 'aside' + (m.tag === 'err' ? ' err' : ''), text(m.bits));
+    turn.append(a); if (low) a.scrollIntoView({block: 'nearest'});
+  }
 }
 function begin() {
-  live = make('article', 'msg bot live'); log.append(live); start(); toEnd();
-  const from = Date.now(), tick = () => { if (live && !live.dataset.words) live.replaceChildren(make('span', 'wait', `Thinking${Date.now() - from > 1500 ? ', ' + Math.round((Date.now() - from) / 1000) + ' s' : ''}`)); };
-  tick(); clearInterval(waitTimer); waitTimer = setInterval(tick, 500);
+  if (answered) newTurn();
+  live = turn; turn.classList.add('wait'); dust.think();
+  const from = Date.now(), slow = make('p', 'slow'); turn.append(slow); clearInterval(waitTimer);
+  waitTimer = setInterval(() => { const s = Math.round((Date.now() - from) / 1000); if (s > 1) slow.textContent = `Working on it, ${s} s`; }, 500);
 }
-function words(bits) {
-  if (!live) begin();
-  const follow = atEnd(); live.dataset.words = 1; fill(live, bits); orbit.word(); if (follow) toEnd();
-}
+function words(bits) { if (!live) begin(); if (text(bits).trim()) { clearInterval(waitTimer); show(bits); } }
 function end(m) {
-  clearInterval(waitTimer); const follow = atEnd();
-  if (live) { delete live.dataset.words; draw(m, live); live = null; } else log.append(draw(m));
-  if (follow) toEnd();
+  clearInterval(waitTimer); live = null;
+  if (text(m.bits).trim()) finish(m); else { turn.classList.remove('wait'); turn.querySelector('.slow')?.remove(); finish({...m, bits: [[m.foot || 'Stopped.', 'body']], foot: ''}); }
 }
-function start() { $('#start').hidden = log.childElementCount > 0; $('#new').hidden = !log.childElementCount; }
+/** A calm minute: the words stand in the middle of the breath. */
+function breathe(m) {
+  if (m.step === 'start') { newTurn(); turn.classList.add('breathe'); turn.append(make('h2', 'big m'), make('p', 'q')); dust.breathe(0, 1); }
+  else if (m.step === 'end') {
+    dust.breathe(null); turn.remove(); turn = log.lastElementChild; answered = true; toTurn(); dust.gather(turn.querySelector('.big') || turn);
+  } else {
+    if (!turn.classList.contains('breathe')) breathe({step: 'start'}); // the page was opened in the middle
+    if (turn.querySelector('.big').textContent !== m.words) turn.querySelector('.big').replaceWith(make('h2', 'big m', m.words));
+    turn.querySelector('.q').textContent = m.line; dust.breathe(m.step === 'in' ? 1 : 0, m.seconds);
+  }
+}
+function clear() {
+  clearInterval(waitTimer); live = null; asked = []; answered = true; turn = $('#start');
+  log.replaceChildren(turn); turn.querySelectorAll('.aside').forEach(a => a.remove()); log.scrollTop = 0; dust.gather($('#hello'));
+}
 
 // ---------- the numbers ----------
 function state(s) {
   Object.assign(S, s);
   document.title = $('#name').textContent = S.name;
-  $('#hello').textContent = S.hello;
+  if ($('#hello').textContent !== S.hello) { $('#hello').textContent = S.hello; if (turn.id === 'start') dust.gather($('#hello')); }
   $('#who').hidden = named || !S.ask_name;
-  const [brain, detail, level] = S.brain, quiet = brain === 'Ready' || brain === 'Thinking'; // only shown when it matters
-  $('#brain').hidden = quiet; $('#brain').textContent = detail ? `${brain}, ${detail}` : brain; $('#brain').classList.toggle('red', level === 'fault');
-  $('#next').hidden = !S.next;
-  if (S.next) { $('#next b').textContent = S.next[0]; $('#next small').textContent = `${S.next[1]}, ${S.next[2]}`; }
+  const [brain, detail, level] = S.brain; // only shown when it matters
+  $('#brain').hidden = brain === 'Ready' || brain === 'Thinking'; $('#brain').textContent = detail ? `${brain}, ${detail}` : brain; $('#brain').classList.toggle('red', level === 'fault');
+  $('#next').hidden = !S.next; $('#next').textContent = S.next || '';
   $('#docs').hidden = !S.docs; $('#status').textContent = S.status;
-  $('#talk').textContent = S.listening ? 'Listening' : 'Talk'; $('#talk').classList.toggle('on', S.listening);
-  const stop = S.busy && !S.listening; $('#go').textContent = stop ? 'Stop' : 'Ask'; $('#go').classList.toggle('stop', stop);
   box.placeholder = S.docs ? 'Ask about your documents' : 'Ask anything';
-  orbit.set({think: stop ? 1 : 0, moons: S.moons, still: S.still, docs: S.docs, fault: S.brain[2] === 'fault', listen: S.listening});
+  dust.set({still: S.still, docs: S.docs, fault: level === 'fault', listen: S.listening}); buttons();
+}
+/** One button: Talk, Ask once you type, Stop while VEXOR answers. */
+function buttons() {
+  const stop = S.busy && !S.listening, ask = stop || !!box.value.trim();
+  $('#go').hidden = !ask; $('#go').textContent = stop ? 'Stop' : 'Ask';
+  $('#talk').hidden = ask; $('#talk').textContent = S.listening ? 'Listening' : 'Talk'; $('#talk').classList.toggle('on', S.listening);
 }
 
 // ---------- the box you type in ----------
-function grow() { box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, 166) + 'px'; }
-function put(text) { box.value = text; grow(); box.focus(); box.setSelectionRange(text.length, text.length); }
+function grow() { box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, 166) + 'px'; buttons(); }
+function put(words) { box.value = words; grow(); box.focus(); box.setSelectionRange(words.length, words.length); }
 function submit(e) {
   e?.preventDefault();
   if (S.busy) { send('stop'); return; }
@@ -148,19 +195,20 @@ line.onerror = () => {
 line.onmessage = e => {
   const m = JSON.parse(e.data);
   if (m.t === 'all') {
-    clearInterval(waitTimer); live = null; asked = []; log.replaceChildren(); tools = m.tools; state(m.state); m.messages.forEach(add);
+    clear(); tools = m.tools; state(m.state); m.messages.forEach(add);
     if (m.answering) { begin(); if (m.live.length) words(m.live); }
-    if (m.messages.at(-1)?.tag === 'alarm') orbit.ring();
-    start(); toEnd(); ($('#who').hidden ? box : $('#myname')).focus();
+    if (m.messages.at(-1)?.tag === 'alarm') dust.ring();
+    ($('#who').hidden ? box : $('#myname')).focus();
   } else if (m.t === 'state') state(m.state);
   else if (m.t === 'add') add(m.message);
   else if (m.t === 'begin') begin();
   else if (m.t === 'live') words(m.bits);
   else if (m.t === 'end') end(m.message);
-  else if (m.t === 'clear') { log.replaceChildren(); asked = []; start(); }
+  else if (m.t === 'clear') clear();
+  else if (m.t === 'breathe') breathe(m);
   else if (m.t === 'put') put(m.text);
   else if (m.t === 'choose') openTools(m);
-  else if (m.t === 'ring') orbit.ring();
+  else if (m.t === 'ring') dust.ring();
 };
 }
 connect();

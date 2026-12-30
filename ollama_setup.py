@@ -58,17 +58,15 @@ def install_ollama(which=shutil.which, popen=subprocess.Popen):
     """Open a visible window that installs Ollama with winget. Returns a message for the user."""
     winget = which("winget")
     if not winget:
-        return ("I can't find winget on this PC. Get Ollama for free from ollama.com, "
-                "install it, then click Reconnect.")
+        return ("Please install Ollama yourself.\nIt is free on ollama.com. Then open the menu and press Reconnect the AI.")
     try:
         # A normal console window, so you can see what is being installed and say yes if Windows asks.
         popen([winget, *WINGET_ARGS], creationflags=0x00000010 if os.name == "nt" else 0)  # CREATE_NEW_CONSOLE
     except OSError as e:
         return f"I couldn't start the installer ({e}). Get Ollama from ollama.com instead."
-    return ("Installing Ollama in a new window. When it says it's done, click Reconnect and I'll download "
-            "my AI brain (about 2 GB, one time).")
+    return ("Ollama is installing in a new window.\nWhen it is done, open the menu and press Reconnect the AI. I then download "
+            "the AI model, about 2 GB, once.")
 
 
-NOT_INSTALLED = ("I need the free Ollama app as my AI brain, and it isn't installed yet. "
-                 "Say \"install ollama\" and I'll install it for you, or get it from ollama.com. "
-                 "My instant commands work in the meantime.")
+NOT_INSTALLED = ("One thing is missing: Ollama.\nIt is the free app my AI runs in. Type install ollama and I'll install it for you. "
+                 "Everything else in the menu works already.")

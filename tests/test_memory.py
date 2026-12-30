@@ -26,7 +26,7 @@ def test_refuses_secrets(tmp_path):
     m = mem(tmp_path)
     for t in ("remember that my password is hunter2", "remember my card 4111 1111 1111 1111",
               "remember the wifi PIN is 1234", "remember my api key abc"):
-        assert "won't store" in m.handle(t)
+        assert "won't keep" in m.handle(t)
     assert m.notes == []
 
 
@@ -48,7 +48,7 @@ def test_forget_everything_needs_confirmation(tmp_path):
     assert m.notes  # nothing deleted yet
     assert "kept" in m.handle("no")
     m.handle("forget everything")
-    assert "forgotten all 1" in m.handle("yes, forget everything")
+    assert "notes are deleted" in m.handle("yes, forget everything")
     assert m.notes == []
 
 

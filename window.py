@@ -28,11 +28,10 @@ ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 FILES = {"/": (PAGE, "index.html", "text/html; charset=utf-8"),
          "/look.css": (PAGE, "look.css", "text/css; charset=utf-8"),
          "/app.js": (PAGE, "app.js", "text/javascript; charset=utf-8"),
-         "/orbit.js": (PAGE, "orbit.js", "text/javascript; charset=utf-8"),
+         "/dust.js": (PAGE, "dust.js", "text/javascript; charset=utf-8"),
          "/icon.png": (ASSETS, "vexor.png", "image/png"),
          **{f"/fonts/{n}": (os.path.join(PAGE, "fonts"), n, "font/woff2") for n in (
-             "outfit-latin-wght-normal.woff2", "outfit-latin-ext-wght-normal.woff2",
-             "unbounded-latin-wght-normal.woff2")}}
+             "lexend-latin-wght-normal.woff2", "lexend-latin-ext-wght-normal.woff2")}}
 BIGGEST = 200_000  # letters in one message from the page
 
 

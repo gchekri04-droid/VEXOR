@@ -24,7 +24,7 @@ class RemindersMixin:
         self.window.open()  # to the front, or opened again if it was closed
         self.window.send(t="ring")
         if self.cfg["speak_replies"]:
-            self.voice.speak(text.replace("⏰", "").strip())
+            self.voice.speak("Reminder. " + text)
 
     def _beep(self):
         if commands.IS_WINDOWS:
@@ -38,9 +38,9 @@ class RemindersMixin:
     def _announce_missed(self):
         missed = self.reminders.missed
         self.reminders.missed = []
-        lines = [f"• {reminders.Reminders.announce(it).replace('⏰ ', '')} (was due "
+        lines = [f"- {reminders.Reminders.announce(it)} (due "
                  f"{it['due'].strftime('%a %d %b %I:%M %p').replace(' 0', ' ')})" for it in missed]
-        self._alert("⏰ While I was closed, these came due:\n" + "\n".join(lines))
+        self._alert("You missed this while I was closed.\n" + "\n".join(lines))
 
     def _on_close(self):
         """The window was closed. With reminders waiting, offer to stay in the background so they still ring."""

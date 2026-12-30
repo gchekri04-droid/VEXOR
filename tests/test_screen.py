@@ -91,14 +91,14 @@ def test_offline_brain_is_red_and_explained(app):
     app.brain.chat_stream = stream
     app._submit("explain something")
     wait_until(app, lambda: not app.busy)
-    assert "couldn't reach my AI brain" in on_screen(app)
+    assert "couldn't reach the AI" in on_screen(app)
     assert app._state()["brain"][::2] == ["Offline", "fault"]
 
 
 def test_empty_docs_folder(app):
     app._submit("docs: how hot can the bearing get?")
     wait_until(app, lambda: not app.busy)
-    assert "docs folder is empty" in on_screen(app)
+    assert "documents folder is empty" in on_screen(app)
 
 
 def test_every_tool_button_on_the_page_exists(app):
@@ -111,13 +111,13 @@ def test_every_tool_button_on_the_page_exists(app):
 def test_tools_from_the_list(app):
     app._from_page({"do": "tool", "text": "Timer"})
     assert {"t": "put", "text": "timer "} in app.sent
-    app._from_page({"do": "tool", "text": "Stop or start the planet"})
+    app._from_page({"do": "tool", "text": "Moving background"})
     assert app.shown["still"]
     app._from_page({"do": "tool", "text": "no such tool"})
 
 
 def test_commit_message_asks_which_repository(app, tmp_path):
-    app._from_page({"do": "tool", "text": "Commit message"})
+    app._from_page({"do": "tool", "text": "Write a commit message"})
     assert "choose" in [e["t"] for e in app.sent]
     app._from_page({"do": "chose", "text": str(tmp_path)})
     assert "git" in on_screen(app).lower()
@@ -130,12 +130,12 @@ def test_a_due_reminder_rings_and_is_shown_once(app, monkeypatch):
     opened = []
     app.window.open = lambda: opened.append(1)
     app._submit("remind me in 20 minutes to check the backup")
-    assert app._state()["moons"] == 1 and "check the backup" in app._state()["next"][1]
+    assert app._state()["next"].startswith("Check the backup")
     later = app.reminders.now() + __import__("datetime").timedelta(minutes=21)
     monkeypatch.setattr(app.reminders, "now", lambda: later)
     app._tick_reminders()
     app._tick_reminders()
-    assert opened == [1] and {"t": "ring"} in app.sent and app._state()["moons"] == 0
+    assert opened == [1] and {"t": "ring"} in app.sent and app._state()["next"] is None
     assert app.messages[-1]["tag"] == "alarm"
 
 
@@ -254,3 +254,33 @@ def test_speed_verdict():
 def test_richtext_keeps_every_word():
     text = "# Title\n- one **two**\n`three`\n```py\nx = 1\n```\n2 * 3 * 4"
     assert "".join(t for t, _ in richtext.pieces(text)) == "Title\n•  one two\nthree\nx = 1\n2 * 3 * 4"
+
+
+def test_a_calm_minute(app, monkeypatch):
+    import app_calm
+    monkeypatch.setattr(app_calm, "IN", 0.01)
+    monkeypatch.setattr(app_calm, "OUT", 0.01)
+    monkeypatch.setattr(app_calm, "LINES", app_calm.LINES)
+    app.loop.after = (lambda after: lambda ms, *a: after(int(ms), *a))(app.loop.after)
+    app._from_page({"do": "ask", "text": "Breathe"})
+    assert app.busy and app.shown["busy"]
+    wait_until(app, lambda: not app.busy)
+    steps = [e["step"] for e in app.sent if e["t"] == "breathe"]
+    assert steps == ["start"] + ["in", "out"] * app_calm.ROUNDS + ["end"] and len(app_calm.LINES) == app_calm.ROUNDS
+    assert "one minute for you" in on_screen(app)
+    app._from_page({"do": "tool", "text": "Breathe"})
+    app._from_page({"do": "stop"})
+    assert not app.busy and on_screen(app).count("one minute for you") == 1
+
+
+def test_hard_times_get_fixed_words_and_never_the_model(app):
+    from app_calm import HELP, KIND, reply
+    app.brain.chat_stream = None
+    app._submit("I don’t want to live anymore")
+    assert "988" in on_screen(app) and not app.busy
+    for text in ("i want to kill myself", "I'm suicidal", "I keep hurting myself", "I can't go on like this", "i wanna die"):
+        assert reply(text) == HELP, text
+    assert reply("I'm so stressed") == KIND
+    for text in ("how do I kill a process", "kill the task", "the battery is dying", "I'm stressed about how to size a pump, help",
+                 "my code died", "end the program", "what is a dead band"):
+        assert reply(text) is None, text

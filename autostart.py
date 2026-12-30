@@ -52,8 +52,8 @@ def enable(vexor_dir, exe=None):
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8", newline="") as f:  # keep the \r\n exactly as written
         f.write(script_for(vexor_dir, exe))
-    return ("Done. VEXOR will start quietly in the background when you sign in to Windows, so reminders can ring. Open it from your desktop as usual. "
-            "Say \"don't start with windows\" to undo.")
+    return ("Done. VEXOR now starts with Windows.\nIt waits quietly in the background so reminders can ring. "
+            "To undo it, type don't start with windows.")
 
 
 def disable():

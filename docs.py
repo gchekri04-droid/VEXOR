@@ -230,7 +230,7 @@ def build_prompt(question, hits):
     return ("Answer the question using ONLY the numbered passages from the user's documents below. "
             "After each fact, cite the passage like [1] or [2]. If the passages don't contain the answer, "
             "say \"I couldn't find that in your documents.\" and nothing else. Do not use outside knowledge. "
-            "Keep it short and clear.\n\n"
+            "Start with the answer itself in one short sentence, then add only the details that matter.\n\n"
             f"PASSAGES:\n{blocks}\n\nQUESTION: {question}")
 
 

@@ -60,15 +60,17 @@ SITES = {
     "public apis": "https://github.com/public-apis/public-apis",
 }
 
-LEARN = """Your learning path (say "open <name>"):
-1. first contributions — make your first real GitHub contribution (start here!)
-2. roadmap — pick a path: web, AI, backend...
-3. web dev course / ai course — free Microsoft courses
-4. projects — learn by building real projects
-5. build your own x — build your own git, chatbot, game...
-6. free books — free programming books
-7. public apis — free APIs for your own apps
-Want a step-by-step guide? Ask me: "guide me through first contributions"."""
+LEARN = """Start with your first contribution.
+Type open and one of these names:
+- **first contributions**: your first real change on GitHub
+- **roadmap**: pick a path, such as web or AI
+- **web dev course** or **ai course**: free Microsoft courses
+- **projects**: learn by building
+- **build your own x**: make your own chatbot, game or git
+- **free books**: programming books
+- **public apis**: free data for your apps
+
+Want help with a step? Ask: guide me through first contributions."""
 
 FOLDERS = {
     "downloads": os.path.join(HOME, "Downloads"),
@@ -81,32 +83,28 @@ FOLDERS = {
     "repos": os.path.join(HOME, "Documents", "GitHub"),
 }
 
-GIT_TIPS = """Git basics (GitHub Desktop button in brackets):
-• Clone = download a repo to your PC  [File → Clone repository]
-• Commit = save a snapshot of your changes  [type a summary → Commit to <branch>]
-• Push = upload your commits to GitHub  [Push origin]
-• Pull / Fetch = get the latest from GitHub  [Fetch origin → Pull origin]
-• Branch = a safe copy to try changes  [Branch → New branch]
-• Pull request = ask to merge your branch  [Branch → Create pull request]
-Tip: say "commit message" and I'll write one from your changes."""
+GIT_TIPS = """Git saves every version of your work.
+In GitHub Desktop:
+- **Clone** downloads a project: File, Clone repository
+- **Commit** saves your changes: type a summary, press Commit
+- **Push** uploads them: Push origin
+- **Pull** gets the newest version: Fetch origin, then Pull origin
+- **Branch** is a safe copy to try things: Branch, New branch
+- **Pull request** asks to add your branch: Branch, Create pull request
 
-HELP = """Things I can do instantly:
-• sums and units: "17 * 23", "15% of 80", "6 bar in psi", "80 C to F"
-• "open notepad / calculator / vs code / github desktop / chrome"
-• "open github / youtube / gmail" (websites) or "go to example.com"
-• "open downloads / documents / desktop folder"
-• "search for <anything>"  •  "youtube <anything>"
-• "what time is it" / "what's the date"
-• "git help"  •  "commit message" (writes one from your repo changes)
-• "learn" (best GitHub repos & learning path)
-• "lock my pc"  •  "clear" (new conversation)
-• "ask my docs" (answer from your own files, with sources)  •  "docs: <question>" for one question
-• "docs folder" (where to put your files)  •  "update docs" (re-read them)
-• "remember that <note>"  •  "what do you remember"  •  "forget <number or words>"
-• "timer 10 minutes"  •  "remind me in 20 minutes to stretch" / "remind me at 3 pm to call back"
-• "reminders" (see them)  •  "cancel reminder 2"  •  "cancel all reminders"
-• "start with windows" (so reminders ring after a restart)  •  "don't start with windows"
-Anything else, just ask — my AI brain will answer."""
+Type commit message and I write one from your changes."""
+
+HELP = """Just ask me anything.
+These are instant:
+- **Sums and units**: 15% of 80, or 6 bar in psi
+- **Reminders**: remind me at 3 pm to call back, or timer 10 minutes
+- **Open**: open notepad, open github, open downloads folder
+- **Search**: search for ladder logic, or youtube ladder logic
+- **Notes**: remember that my backup runs on Friday
+- **A calm minute**: breathe
+- **Your documents**: docs: how hot can the pump get?
+
+Press Ctrl+K for the full menu."""
 
 
 def _launch(target):
@@ -237,7 +235,7 @@ def handle(text, assistant_name="VEXOR"):
             return None  # "start a story about pumps" is a question for the brain
         if kind != "folder" and _launch(what):
             return f"Trying to open {what}."
-        return f"I don't know how to open “{what}” yet. Say 'help' to see what I can open."
+        return f"I don't know how to open “{what}” yet. Type help to see what I can do."
 
     return None
 
