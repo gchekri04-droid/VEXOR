@@ -219,8 +219,8 @@ def test_browser_command(tmp_path):
     assert window.browsers({"ProgramFiles(x86)": "PF"}, lambda p: p == edge, lambda n: None) == [edge]
     new, used = str(tmp_path / "new"), str(tmp_path)
     assert "--app=http://x" in window.browser_command("e", "http://x", new)
-    assert "--window-size=1280,820" in window.browser_command("e", "u", new)
-    assert "--window-size=1280,820" not in window.browser_command("e", "u", used)
+    assert "--window-size=1240,740" in window.browser_command("e", "u", new)
+    assert "--window-size=1240,740" not in window.browser_command("e", "u", used)
 
 
 def test_loop_keeps_order_and_survives_a_bad_job():

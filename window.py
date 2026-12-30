@@ -270,7 +270,7 @@ def browsers(env=os.environ, exists=os.path.isfile, which=shutil.which):
 def browser_command(exe, url, profile):
     args = [exe, f"--app={url}", f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check"]
     if not os.path.isdir(profile):
-        args.append("--window-size=1280,820")  # after the first time, Edge remembers the size you gave it
+        args.append("--window-size=1240,740")  # after the first time, Edge remembers the size you gave it
     return args
 
 
