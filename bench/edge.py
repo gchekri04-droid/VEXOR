@@ -28,14 +28,14 @@ def post(**m):
     r = info(); c = http.client.HTTPConnection("127.0.0.1", r["port"]); c.request("POST", "/do", json.dumps(m), {"X-Vexor": r["key"]}); return c.getresponse().status
 class Watch(threading.Thread):
     def __init__(s):
-        super().__init__(daemon=True); r = info(); s.c = http.client.HTTPConnection("127.0.0.1", r["port"]); s.c.request("GET", "/events?k=" + r["key"]); s.r = s.c.getresponse(); s.got = []; s.start()
+        super().__init__(daemon=True); r = info(); s.c = http.client.HTTPConnection("127.0.0.1", r["port"]); s.c.connect(); s.k = s.c.sock; s.c.request("GET", "/events?k=" + r["key"]); s.r = s.c.getresponse(); s.got = []; s.start()
     def run(s):
         try:
             for l in s.r:
                 if l.startswith(b"data:"): s.got.append((time.time(), json.loads(l[6:])))
         except Exception: pass
     def of(s, k, since=0): return [x for x in s.got if x[1]["t"] == k and x[0] >= since]
-    def stop(s): s.c.sock and s.c.sock.shutdown(2); 
+    def stop(s): s.k.shutdown(2)
 p = launch(); until(info, 20, "server up"); until(win, 30, "Edge window"); 
 w = Watch(); time.sleep(3); shot("w1-start")
 st = lambda: {k: v for _, e in w.got for k, v in e.get("state", {}).items()}

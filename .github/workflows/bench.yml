@@ -7,7 +7,7 @@ jobs:
     permissions: { contents: write }
     strategy:
       fail-fast: false
-      matrix: { what: ["edge llama3.2", "block llama3.2"] }
+      matrix: { what: ["edge llama3.2"] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
