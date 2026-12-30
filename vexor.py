@@ -206,7 +206,7 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
             ("Search the web", "opens Google", put("search for ")),
             ("Speed test", "how fast is my brain on this PC?", self._speed_test),
             ("Stop or start the planet", "for a calm screen", self._toggle_still),
-            ("Read replies aloud", "on or off", self._toggle_speak),
+            ("Read replies aloud", "now on" if self.cfg["speak_replies"] else "now off", self._toggle_speak),
             ("Start with Windows", "so reminders ring after a restart", say("start with windows")),
             ("Lock my PC", "", say("lock my pc")), ("Check my brain", "reconnect to Ollama", self._check_brain),
             ("Help", "everything you can say", say("help"))]
@@ -316,7 +316,6 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
                     foot = (foot + "\n" if foot else "") + "Stopped."
                 self._ui(self._end_answer, text, foot)
                 if self.brain.last_first_words is not None:
-                    self._ui(self._timed_answer, self.brain.last_first_words, self.brain.last_speed)
                     log.info("answer of %d letters, first words after %.1f s (%s)", len(text),
                              self.brain.last_first_words, self.brain.last_wait)
             except NoAnswer as e:
@@ -325,15 +324,10 @@ class VexorApp(ScreenMixin, DocsMixin, RemindersMixin, GitMixin, SpeedMixin):
                 log.exception("brain request failed")
                 state = "Offline"
                 self._ui(self._end_answer, f"I couldn't reach my AI brain ({e}). Make sure the Ollama app is running, "
-                                           "then press AI brain next to the planet.", "", "err")
+                                           "then press Offline at the top.", "", "err")
             finally:
                 self._ui(self._answer_done, state)
         threading.Thread(target=work, daemon=True).start()
-
-    def _timed_answer(self, first_words, speed):
-        self.waits.append(first_words)
-        self.last_speed = speed or self.last_speed
-        self._show_numbers()
 
     def _answer_done(self, state):
         self.busy = False

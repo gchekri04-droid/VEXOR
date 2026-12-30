@@ -8,7 +8,6 @@ import datetime
 import reminders
 import richtext
 
-SLOW = 3.0  # seconds to the first words; slower answers show in amber
 KEEP = 300  # messages kept on screen
 LIVE_EVERY = 60  # milliseconds between updates while an answer is being written
 
@@ -27,8 +26,6 @@ def bits_of(m):
 class ScreenMixin:
     def _screen_setup(self):
         self.messages = []  # the conversation on screen
-        self.waits = []  # seconds to the first words of each answer
-        self.last_speed = None
         self.answering = False
         self.held = []  # messages that arrived while an answer was being written
         self.live, self.live_due = "", False
@@ -51,14 +48,8 @@ class ScreenMixin:
         who = self.cfg["your_name"]
         waiting = self.reminders.items
         s = {"name": self.name, "ask_name": not who, "hello": f"Good {part}{', ' + who if who else ''}.",
-             "brief": self._brief_line(), "brain": list(self.brain_state), "busy": self.busy,
-             "listening": self.listening, "docs": self.docs_mode, "speak": self.cfg["speak_replies"],
-             "still": self.cfg["still"], "status": self.status_text, "notes": len(self.memory.notes),
-             "files": self.n_files, "moons": len(waiting), "first": None, "speed": None, "next": None}
-        if self.waits:
-            s["first"] = [f"{self.waits[-1]:.1f} s", self.waits[-1] > SLOW]
-        if self.last_speed:
-            s["speed"] = f"{self.last_speed:.0f} tokens/s"
+             "brain": list(self.brain_state), "busy": self.busy, "listening": self.listening, "docs": self.docs_mode,
+             "still": self.cfg["still"], "status": self.status_text, "moons": len(waiting), "next": None}
         if waiting:
             it, t = waiting[0], self.reminders.now()
             secs = max(0, (it["due"] - t).total_seconds())

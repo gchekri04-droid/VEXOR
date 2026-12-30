@@ -48,10 +48,10 @@ def test_instant_answers_never_touch_the_brain(app):
     app._from_page({"do": "ask", "text": "6 bar in psi"})
     app._from_page({"do": "ask", "text": "remember that the pump is P-101"})
     assert "87.02 psi" in on_screen(app) and not app.busy
-    assert app._state()["notes"] == 1
+    assert len(app.memory.notes) == 1
 
 
-def test_an_answer_is_shown_with_its_formatting_and_timing(app):
+def test_an_answer_is_shown_with_its_formatting(app):
     def stream(text, notes=""):
         app.brain.last_first_words, app.brain.last_speed = 0.5, 20
         yield from ["\n", "It is **bold**"]
@@ -66,7 +66,7 @@ def test_an_answer_is_shown_with_its_formatting_and_timing(app):
     assert kinds.index("begin") < kinds.index("live") < kinds.index("end")
     assert next(e for e in app.sent if e["t"] == "end")["message"]["bits"] == [
         ["It is ", "body"], ["bold", "strong"], [" and done.", "body"]]
-    assert app.shown["first"] == ["0.5 s", False] and app.shown["speed"] == "20 tokens/s" and not app.shown["busy"]
+    assert not app.shown["busy"]
 
 
 def test_a_message_during_an_answer_waits_for_its_end(app):
@@ -204,6 +204,16 @@ def test_updates_arrive_and_a_closed_page_is_noticed(win):
     while not got and time.time() < end:
         loop.step(0.1)
     assert got == ["closed"] and not w.pages
+
+
+def test_a_window_that_only_sleeps_keeps_vexor_running(win):
+    w, loop, got = win
+    w._handle = lambda: 1
+    w._check_closed()
+    assert got == []
+    w._handle = lambda: None
+    w._check_closed()
+    assert got == ["closed"]
 
 
 def test_a_second_vexor_shows_the_first_one(win, tmp_path):

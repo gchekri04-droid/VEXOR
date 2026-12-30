@@ -126,12 +126,7 @@ const orbit = (() => {
     use(dots, bRing, {kind: 1, side: 1}); gl.drawArrays(gl.POINTS, 0, RN);
     flats(front, gl.POINTS, 1, amber);
     if (small) return;
-    const lines = [], to = (x, y, tx, ty) => lines.push(cx + x * r, cy + y * r, 1, .55, tx, ty, 1, .1);
-    const edge = (x, y) => { const l = Math.hypot(x, y); return [cx + x / l * r * 1.05, cy + y / l * r * 1.05]; };
-    to(-.72, -1.27, ...edge(-.55, -.85)); to(.78, -1.27, ...edge(.55, -.85)); to(.7, 1.31, ...edge(.5, .87));
-    if (!first) to(-.6, 1.31, ...edge(-.45, .9));
-    else if (first[2] > 0) lines.push(...moonLine(first));
-    flats(lines, gl.LINES, 0, GOLD);
+    if (first && first[2] > 0) flats(moonLine(first), gl.LINES, 0, GOLD);
   }
 
   const asleep = () => heavy || want.still || calm.matches;

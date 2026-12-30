@@ -51,28 +51,22 @@ function end(m) {
   if (live) { delete live.dataset.words; draw(m, live); live = null; } else log.append(draw(m));
   if (follow) toEnd();
 }
-function start() { $('#start').hidden = log.childElementCount > 0; }
+function start() { $('#start').hidden = log.childElementCount > 0; $('#new').hidden = !log.childElementCount; }
 
 // ---------- the numbers ----------
-function fact(id, value, detail = '', level = '') {
-  const f = $(id); f.querySelector('b').textContent = value; f.querySelector('small').textContent = detail; f.classList.toggle('amber', level === 'warn'); f.classList.toggle('red', level === 'fault');
-}
-const many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 function state(s) {
   Object.assign(S, s);
   document.title = $('#name').textContent = S.name;
-  $('#hello').textContent = S.hello; $('#brief').textContent = S.brief;
+  $('#hello').textContent = S.hello;
   $('#who').hidden = named || !S.ask_name;
-  fact('#f-brain', ...S.brain); $('#mini').textContent = S.brain[0] === 'Ready' ? '' : S.brain[0];
-  fact('#f-first', S.first ? S.first[0] : 'No answers yet', S.speed ? `then ${S.speed}` : '', S.first && S.first[1] ? 'warn' : '');
-  fact('#f-next', S.next ? S.next[0] : 'None', S.next ? `${S.next[1]}, ${S.next[2]}` : '');
-  fact('#f-know', many(S.notes, 'note'), many(S.files, 'file'));
-  $('#status').textContent = S.status;
-  $('#m-chat').setAttribute('aria-pressed', !S.docs); $('#m-docs').setAttribute('aria-pressed', S.docs);
-  $('#aloud').textContent = S.speak ? 'Reads aloud: on' : 'Reads aloud: off';
+  const [brain, detail, level] = S.brain, quiet = brain === 'Ready' || brain === 'Thinking'; // only shown when it matters
+  $('#brain').hidden = quiet; $('#brain').textContent = detail ? `${brain}, ${detail}` : brain; $('#brain').classList.toggle('red', level === 'fault');
+  $('#next').hidden = !S.next;
+  if (S.next) { $('#next b').textContent = S.next[0]; $('#next small').textContent = `${S.next[1]}, ${S.next[2]}`; }
+  $('#docs').hidden = !S.docs; $('#status').textContent = S.status;
   $('#talk').textContent = S.listening ? 'Listening' : 'Talk'; $('#talk').classList.toggle('on', S.listening);
   const stop = S.busy && !S.listening; $('#go').textContent = stop ? 'Stop' : 'Ask'; $('#go').classList.toggle('stop', stop);
-  box.placeholder = S.docs ? 'Ask about your documents' : 'Ask anything, or type / for all tools';
+  box.placeholder = S.docs ? 'Ask about your documents' : 'Ask anything';
   orbit.set({think: stop ? 1 : 0, moons: S.moons, still: S.still, docs: S.docs, fault: S.brain[2] === 'fault', listen: S.listening});
 }
 
@@ -143,9 +137,14 @@ dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
 
 // ---------- news from VEXOR ----------
 let lost = 0;
-const line = new EventSource('/events?k=' + encodeURIComponent(key));
+let line;
+function connect() {
+line = new EventSource('/events?k=' + encodeURIComponent(key));
 line.onopen = () => { clearTimeout(lost); lost = 0; $('#gone').hidden = true; };
-line.onerror = () => { lost ||= setTimeout(() => { $('#gone').hidden = false; }, 4000); };
+line.onerror = () => {
+  lost ||= setTimeout(() => { $('#gone').hidden = false; }, 4000);
+  if (line.readyState === 2) setTimeout(connect, 2000); // the browser gave up: try again
+};
 line.onmessage = e => {
   const m = JSON.parse(e.data);
   if (m.t === 'all') {
@@ -163,4 +162,11 @@ line.onmessage = e => {
   else if (m.t === 'choose') openTools(m);
   else if (m.t === 'ring') orbit.ring();
 };
+}
+connect();
+
+// a window that hangs over the edge of the screen is made to fit
+if (screenY + outerHeight > screen.availTop + screen.availHeight + 8 && outerHeight > 300) {
+  resizeTo(Math.min(outerWidth, screen.availWidth), screen.availHeight - 20); moveTo(Math.max(screen.availLeft, screenX), screen.availTop + 10);
+}
 }

@@ -195,8 +195,13 @@ class Window:
             self.loop.after(2500, self._check_closed)  # a page that is only reloading comes straight back
 
     def _check_closed(self):
-        if not self.pages:
-            self.on_closed()
+        if self.pages:
+            return
+        if self._handle():  # still there, but asleep with the PC or frozen by Edge: it comes back by itself
+            self.loop.after(5000, self._check_closed)
+            return
+        log.info("the window was closed")
+        self.on_closed()
 
     def send(self, **event):
         if self.pages:
@@ -229,6 +234,17 @@ class Window:
             self.browser = None
             webbrowser.open(self.url)
 
+    def _handle(self):
+        """The window as Windows knows it, or None."""
+        if not IS_WINDOWS:
+            return None
+        import ctypes
+        from ctypes import wintypes
+        user = ctypes.WinDLL("user32")
+        user.FindWindowW.restype = wintypes.HWND
+        user.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+        return user.FindWindowW("Chrome_WidgetWin_1", self.name)
+
     def to_front(self):
         """Bring the window up so a reminder is seen, without keeping it on top."""
         if not IS_WINDOWS:
@@ -236,12 +252,10 @@ class Window:
         import ctypes
         from ctypes import wintypes
         user = ctypes.WinDLL("user32")
-        user.FindWindowW.restype = wintypes.HWND
-        user.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
         user.IsIconic.argtypes = user.SetForegroundWindow.argtypes = [wintypes.HWND]
         user.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
         user.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.UINT]
-        w = user.FindWindowW("Chrome_WidgetWin_1", self.name)
+        w = self._handle()
         if not w:
             return
         if user.IsIconic(w):
@@ -268,7 +282,8 @@ def browsers(env=os.environ, exists=os.path.isfile, which=shutil.which):
 
 
 def browser_command(exe, url, profile):
-    args = [exe, f"--app={url}", f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check"]
+    args = [exe, f"--app={url}", f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
+            "--disable-extensions", "--disable-sync"]  # your browser's add-ons have no business in VEXOR
     if not os.path.isdir(profile):
         args.append("--window-size=1240,740")  # after the first time, Edge remembers the size you gave it
     return args
