@@ -1,17 +1,20 @@
-// The planet. Drawn by the graphics card as about 30,000 points, so it costs almost no processor time.
+// The planet. Drawn by the graphics card as about 30,000 points, so it costs very little processor time.
 // It shows what VEXOR is doing: the ring speeds up while it thinks, every new word makes it glow, each waiting
 // reminder is a moon, and it turns gold when answers come from your own documents.
 'use strict';
 const orbit = (() => {
   const canvas = document.getElementById('space'), root = document.documentElement;
   const gl = canvas.getContext('webgl', {alpha: false, antialias: false, powerPreference: 'low-power'});
+  // Without a graphics card the processor would have to draw, and the AI brain needs it: then the planet stands still.
+  const card = gl && gl.getExtension('WEBGL_debug_renderer_info');
+  let heavy = !!card && /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(card.UNMASKED_RENDERER_WEBGL)), late = 0;
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
   const want = {think: 0, moons: 0, still: false, docs: false, fault: false, listen: false};
   let W = 0, H = 0, dpr = 1, cx = 0, cy = 0, r = 0, small = false;
   let busy = 0, glow = 0, gold = 0, fault = 0, alarm = 0, hear = 0, spin = 0, turn = 0, clock = 0, last = 0, queued = 0;
 
   function place() {
-    dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; small = W <= 900;
+    dpr = heavy ? 1 : Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; small = W <= 900;
     canvas.width = W * dpr; canvas.height = H * dpr;
     cx = small ? W * .5 : W * .74; cy = small ? H * .19 : H * .51; r = small ? Math.min(W * .17, H * .105) : Math.min(W * .112, H * .235);
     for (const [k, v] of [['--cx', cx], ['--cy', cy], ['--r', r]]) root.style.setProperty(k, v + 'px');
@@ -131,12 +134,15 @@ const orbit = (() => {
     flats(lines, gl.LINES, 0, GOLD);
   }
 
-  const asleep = () => want.still || calm.matches;
+  const asleep = () => heavy || want.still || calm.matches;
   function frame(now) {
     queued = 0;
-    const lively = want.think || want.listen || busy > .02 || glow > .02 || alarm > .02;
-    if (!lively && now - last < 30) { wake(); return; } // 30 pictures a second are enough while nothing happens
-    const d = Math.min(.06, (now - last) / 1000); last = now;
+    if (now - last < (heavy ? 400 : 30)) { wake(); return; } // 30 pictures a second at most: the AI brain comes first
+    if (!heavy && !document.hidden) { // this PC can't keep up: stop moving
+      late = now - last > 90 && now - last < 1000 ? late + 1 : Math.max(0, late - 1);
+      if (late > 40) { heavy = true; place(); }
+    }
+    const d = Math.min(heavy ? .5 : .06, (now - last) / 1000); last = now;
     const go = (v, to, speed) => v + (to - v) * Math.min(1, d * speed);
     busy = go(busy, want.think, 3); gold = go(gold, +want.docs, 3); fault = go(fault, +want.fault, 3); hear = go(hear, +want.listen, 6);
     glow = go(glow, 0, 3.5); alarm = go(alarm, 0, .35);
@@ -151,7 +157,7 @@ const orbit = (() => {
   place();
   return {
     set(o) { Object.assign(want, o); wake(); },
-    word() { glow = Math.min(1, glow + .16); wake(); },
+    word() { if (!asleep()) { glow = Math.min(1, glow + .16); wake(); } },
     ring() { alarm = 1; wake(); },
   };
 })();
